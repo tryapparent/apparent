@@ -336,7 +336,7 @@ impl Panel {
     pub fn on(&mut self, action: Action, host: &mut dyn Host) -> Effect {
         match action {
             // Session owns the asynchronous controller; forged actions cannot bypass it.
-            Action::RecordingPreference { .. } | Action::RecordingMeter { .. } | Action::PermissionAction { .. } => Effect::None,
+            Action::RecordingPreference { .. } | Action::RecordingMeter { .. } | Action::RecordingExportVideo { .. } | Action::PermissionAction { .. } => Effect::None,
             Action::ConnectHosted => Effect::ConnectHosted,
             Action::ManageSharedLinks => Effect::ManageSharedLinks,
             Action::Set { key, value } => self.set(&key, &value, host),
@@ -650,32 +650,7 @@ impl Host for AppHost<'_> {
     }
 }
 
-/// From the window's helper process and its pollers.
-#[derive(Clone, Debug)]
-pub enum Event {
-    Presentation { generation: u64, event: Box<Event> },
-    Action(Action),
-    Grants(Grants),
-    Microphones(crate::capture::engine::runtime::audio::mic::Inputs),
-    #[cfg(target_os = "linux")]
-    UpdateProgress(crate::capture::desktop::linux::update::UpdateProgress),
-    #[cfg(target_os = "linux")]
-    UpdateChecked(Result<&'static str, (String, Option<UpdateFailure>)>),
-    /// Something outside the window may have changed (Hex, the login item): redraw.
-    Tick,
-    RecordingLevel { meter: u64, level: f32 },
-    Exited,
-}
-
-impl Event {
-    pub(super) fn for_presentation(self, current: u64) -> Option<Self> {
-        match self {
-            Self::Presentation { generation, event } if generation == current => Some(*event),
-            Self::Presentation { .. } => None,
-            event => Some(event),
-        }
-    }
-}
+include!("../../../engine/native/desktop/settings/events.rs");
 
 /// The open Settings window.
 pub struct Session {
@@ -800,6 +775,8 @@ impl Session {
                 }
                 Effect::None
             }
+            Event::Action(Action::RecordingExportVideo { request }) => return self.export_video(request),
+            Event::RecordingExportResult { request, outcome } => return self.recording_export_result(request, outcome),
             Event::RecordingLevel { meter, level } => {
                 if self.pane == Some(Pane::Recording) && self.meter.is_some() && meter == self.meter_serial {
                     self.send(&serde_json::json!({"type":"recording-level","level":level}));

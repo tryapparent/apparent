@@ -24,9 +24,13 @@ About share one sidebar and window. The native session filters actions against
 the active pane and passes native effects and preference writes to their
 existing owners.
 
-Settings opens with a fixed 740 × 580 content area on Linux and macOS, regardless
-of its starting pane. Electron disables user resize and fullscreen, and macOS
-also disables maximize. Longer panes and enlarged text scroll within Settings.
+Settings opens with a 740 × 580 content area on Linux and macOS, regardless of
+its starting pane. Drag an edge to resize it. Drag the top of the window or
+the page heading to move it. Settings keeps system window controls on macOS
+and uses Electron’s window controls on Linux, including on desktops that omit
+window decorations. The account and compact navigation controls remain clickable.
+Long panes and enlarged text scroll, and navigation moves above the pane at
+compact widths.
 
 Settings has one Electron presentation on Linux and macOS. A child exit closes
 the session, releases the Recording meter and shortcut editor, and allows the

@@ -122,7 +122,7 @@
   .settings-brand {
     padding: 0;
   }
-  .settings-shell[data-inset-titlebar] .settings-brand {
+  .settings-shell[data-titlebar="darwin"] .settings-brand {
     margin-inline-start: 72px;
   }
   .settings-brand img {
@@ -152,7 +152,7 @@
   }
   .settings-navigation-compact .disclosure-panel {
     position: fixed;
-    top: 8px;
+    top: calc(8px + var(--settings-titlebar-inset, 0px));
     inset-inline-end: 16px;
     width: 280px;
     max-width: calc(100vw - 32px);
@@ -227,6 +227,50 @@
     width: 88px;
   }
 }
+.settings-titlebar {
+  position: absolute;
+  inset: 0 0 auto 80px;
+  height: 28px;
+}
+.settings-shell[data-titlebar="linux"] {
+  --settings-titlebar-inset: env(titlebar-area-height, 28px);
+  margin-top: var(--settings-titlebar-inset);
+  height: calc(100vh - var(--settings-titlebar-inset));
+}
+@media (min-width: 701px) {
+  .settings-shell[data-titlebar="linux"]
+    :is(.settings-sidebar, .settings-content) {
+    padding-top: max(0px, calc(32px - var(--settings-titlebar-inset)));
+  }
+}
+.settings-shell[data-titlebar="linux"] .settings-titlebar {
+  inset-inline: auto;
+  left: env(titlebar-area-x, 0px);
+  width: env(titlebar-area-width, 100%);
+  height: env(titlebar-area-height, 28px);
+}
+.settings-titlebar,
+.settings-shell[data-titlebar] :is(.settings-brand, .settings-page-heading) {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.settings-shell[data-titlebar] #settings-account,
+.settings-shell[data-titlebar] #settings-account .disclosure-panel {
+  -webkit-app-region: no-drag;
+}
+@media (max-width: 700px) {
+  .settings-shell[data-titlebar="darwin"] .settings-titlebar {
+    display: none;
+  }
+  .settings-shell[data-titlebar] .settings-sidebar {
+    -webkit-app-region: drag;
+  }
+  .settings-shell[data-titlebar]
+    .settings-sidebar
+    :is(button, .settings-navigation-compact) {
+    -webkit-app-region: no-drag;
+  }
+}
 .settings-page-heading {
   display: flex;
   align-items: center;
@@ -243,7 +287,7 @@
 @media (max-width: 560px) {
   #settings-account .disclosure-panel {
     position: fixed;
-    top: 8px;
+    top: calc(8px + var(--settings-titlebar-inset, 0px));
     inset-inline-end: 16px;
     max-height: calc(100dvh - 16px);
   }

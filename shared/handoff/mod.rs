@@ -10,6 +10,8 @@ use crate::shared::model::ApparentBundle;
 
 mod config_store;
 pub(crate) mod capture_location;
+use capture_location::newest_bundle;
+pub(crate) use capture_location::NoCaptures;
 pub use config_store::{builtin_captures_dir, default_config_path, set_config_value_in};
 pub(crate) use config_store::{configure_nightly_child, is_nightly, ConfigPublicationUncertain};
 #[cfg(unix)]
@@ -160,13 +162,6 @@ pub fn resolve_bundle_dir(path_or_id: &Path) -> Result<PathBuf> {
         path.display()
     );
     Ok(path)
-}
-
-fn newest_bundle(captures: &Path) -> Result<PathBuf> {
-    capture_history(captures)?
-        .into_iter()
-        .next()
-        .context("No .apparent captures found")
 }
 
 /// Completed captures in reverse creation order. Do not use directory mtime: reprocessing and

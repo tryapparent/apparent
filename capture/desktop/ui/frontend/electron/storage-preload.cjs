@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('apparentSettingsHasInsetTitlebar', process.platform === 'darwin');
+contextBridge.exposeInMainWorld('apparentSettingsTitlebar', ['darwin', 'linux'].includes(process.platform) ? process.platform : '');
 contextBridge.exposeInMainWorld('apparentSettingsRoute', callback => {
   let live = true, received = false;
   const listener = (_event, pane) => { received = true; if (live) callback(pane); };
@@ -34,7 +34,6 @@ contextBridge.exposeInMainWorld('apparentSettingsMounted', async () => {
   await ipcRenderer.invoke('apparent:settings-frame-ready');
 });
 
-// Settings handlers admit capabilities only on their owning page.
 contextBridge.exposeInMainWorld('apparent', Object.freeze({
   readConnectSettings: () => ipcRenderer.invoke('apparent:read-connect-settings'),
   connectSettings: () => ipcRenderer.invoke('apparent:connect-connect'),
@@ -102,6 +101,7 @@ function subscribe(channel, callback) {
   return () => ipcRenderer.removeListener(channel, listener);
 }
 contextBridge.exposeInMainWorld('apparentRecording', Object.freeze({
+  exportVideo: () => ipcRenderer.invoke('apparent:recording-export-video'),
   read: () => ipcRenderer.invoke('apparent:recording-read'),
   subscribe: callback => subscribe('apparent:recording-state', callback),
   subscribeLevel: callback => subscribe('apparent:recording-level', callback),

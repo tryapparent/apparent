@@ -10,6 +10,8 @@
             (r#"{"action":"recording-preference","request":1,"key":"playbackLevel","value":101}"#, vec![]),
             (r#"{"action":"recording-preference","request":1,"key":"launchAtLogin","value":true}"#, vec![]),
             (r#"{"action":"recording-meter","visible":true}"#, vec![Pane::Recording]),
+            (r#"{"action":"recording-export-video","request":1}"#, vec![Pane::Recording]),
+            (r#"{"action":"recording-export-video","request":0}"#, vec![]),
             (r#"{"action":"permission-action","request":1,"intent":{"kind":"recheck"}}"#, vec![Pane::Permissions]),
             (r#"{"action":"agents-preference","request":1,"setting":"autoPaste","enabled":true}"#, vec![]),
             (r#"{"action":"agents-preference","request":2,"setting":"sharing","enabled":true}"#, vec![]),

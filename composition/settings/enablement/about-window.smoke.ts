@@ -13,7 +13,7 @@ const load = createRequire(path.join(frontend, "package.json"));
 const { _electron: electron, expect } = load("@playwright/test");
 
 for (const pane of ["About", "General"]) {
-  test(`Settings opens at a fixed size from ${pane}`, async () => {
+  test(`Settings opens at its default size and can resize from ${pane}`, async () => {
     const home = await mkdtemp(path.join(tmpdir(), "settings-window-"));
     try {
       const application = await electron.launch({
@@ -45,10 +45,22 @@ for (const pane of ["About", "General"]) {
         });
         assert.deepEqual(options, {
           size: [740, 580],
-          resizable: false,
+          resizable: true,
           fullscreenable: false,
           ...(process.platform === "darwin" ? { maximizable: false } : {}),
         });
+        await application.evaluate(({ BrowserWindow }) => {
+          BrowserWindow.getAllWindows()[0].setContentSize(820, 680);
+        });
+        await expect
+          .poll(() => page.evaluate(() => [innerWidth, innerHeight]))
+          .toEqual([820, 680]);
+        await application.evaluate(({ BrowserWindow }) => {
+          BrowserWindow.getAllWindows()[0].setContentSize(740, 580);
+        });
+        await expect
+          .poll(() => page.evaluate(() => [innerWidth, innerHeight]))
+          .toEqual([740, 580]);
         if (pane === "About") {
           await application.evaluate(({ BrowserWindow }) => {
             BrowserWindow.getAllWindows()[0].webContents.send(
@@ -77,7 +89,7 @@ for (const pane of ["About", "General"]) {
                 .locator(".settings-content")
                 .evaluate((pane) => pane.scrollHeight <= pane.clientHeight),
               true,
-              `About fits at the fixed size in ${colorScheme} mode`,
+              `About fits at the default size in ${colorScheme} mode`,
             );
           }
         }

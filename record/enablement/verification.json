@@ -23,7 +23,7 @@
       "id": "recording-settings-platform-controls",
       "description": "Verify the Recording pane and confirm that playback volume controls are available only on macOS.",
       "platforms": ["linux", "macos"],
-      "userEntryPoint": "Open Settings and select Recording.",
+      "userEntryPoint": "Open Settings, select Recording, and choose Export Last Capture as Video… in Export.",
       "prerequisites": [
         "The built Settings renderer, locked frontend dependencies and Electron. On Linux with no display, use Xvfb."
       ],
@@ -32,11 +32,11 @@
         "instructions": "From the repository root with the locked Desktop frontend dependencies installed, run node --experimental-strip-types record/enablement/ci/settings/verify.ts. Prefix with xvfb-run -a on Linux. Set APPARENT_RECORDING_PROOF to save screenshots."
       },
       "expectedEvidence": [
-        "Linux shows Notes and Export without the Other-app volume group and rejects playback preference requests from the renderer. The Export instructions show Export Latest Video… at 720 and 640 pixels in both themes.",
+        "Linux shows Notes and Export without the Other-app volume group and rejects playback preference requests from the renderer. The Export button is keyboard accessible at default and compact sizes in both themes. It admits one request at a time and shows the native result for no capture, failure, cancellation, and success.",
         "The macOS fixture shows a playback switch and slider. At 720 and 640 pixels in both themes, the pane remains keyboard accessible."
       ],
       "limits": [
-        "The Electron parent uses synthetic platform and recording facts. Native volume effects and installer behavior require their owning checks."
+        "The Electron parent uses synthetic platform, recording and export results. On an isolated installed candidate, resize Settings and try Export before and after importing a synthetic capture. Verify the Save dialog on Linux and Movies/Apparent on macOS. Decode the resulting MP4."
       ]
     },
     {

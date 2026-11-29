@@ -70,9 +70,10 @@ export async function launchRecording() {
       (await context.waitForEvent("page", { timeout: 10_000 }));
     const session = await context.newCDPSession(page);
     async function setVariant(width: number, colorScheme: "light" | "dark") {
+      const height = width === 320 ? 265 : width === 740 ? 580 : 530;
       await session.send("Emulation.setDeviceMetricsOverride", {
         width,
-        height: 530,
+        height,
         deviceScaleFactor: 1,
         mobile: false,
       });
@@ -80,10 +81,39 @@ export async function launchRecording() {
       await page.evaluate(() => document.fonts.ready);
       assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), [
         width,
-        530,
+        height,
       ]);
     }
-    return { page, setVariant };
+    async function checkExportResponses(
+      requests: () => Record<string, unknown>[],
+      screenshot: (name: string) => Promise<void>,
+    ) {
+      const section = page.getByRole("region", { name: "Export", exact: true });
+      const exportButton = section.getByRole("button", {
+        name: "Export Last Capture as Video…",
+      });
+      const exportStatus = section.getByRole("status");
+      for (const [index, [outcome, message]] of [
+        ["no-capture", "Record a capture before exporting a video."],
+        ["failed", "Couldn’t export the video. Try again."],
+        ["cancelled", "Export cancelled."],
+        ["saved", "Video exported."],
+      ].entries()) {
+        await exportButton.press("Enter");
+        await expect(exportStatus).toHaveText("Preparing video export…");
+        await expect(exportButton).toBeDisabled();
+        await expect(exportButton).toBeFocused();
+        await exportButton.press("Space");
+        await expect.poll(() => requests().length).toBe(index + 1);
+        const { request } = requests()[index];
+        send({ type: "recording-export-result", request, outcome });
+        await expect(exportStatus).toHaveText(message);
+        await expect(exportStatus).toBeInViewport({ ratio: 1 });
+        await expect(exportButton).toBeEnabled();
+        await screenshot(`video-export-${outcome}`);
+      }
+    }
+    return { page, setVariant, checkExportResponses };
   }
   async function close() {
     await browser?.close().catch(() => {});

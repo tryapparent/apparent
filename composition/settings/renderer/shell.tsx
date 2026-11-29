@@ -103,7 +103,7 @@ declare module "react" {
 declare global {
   interface Window {
     apparentSettingsMounted?: () => Promise<void>;
-    apparentSettingsHasInsetTitlebar?: boolean;
+    apparentSettingsTitlebar?: string;
   }
   interface Window {
     apparentSettingsRoute?: (callback: (pane: string) => void) => () => void;
@@ -199,8 +199,11 @@ function Settings() {
   return (
     <div
       className={`settings-shell${current === "General" ? " settings-general-shell" : ""}`}
-      data-inset-titlebar={window.apparentSettingsHasInsetTitlebar || undefined}
+      data-titlebar={window.apparentSettingsTitlebar}
     >
+      {window.apparentSettingsTitlebar && (
+        <div className="settings-titlebar" aria-hidden="true" />
+      )}
       <aside className="settings-sidebar" aria-label="Settings pages">
         <div className="settings-brand">
           <img src={wordmark} alt="Apparent" />

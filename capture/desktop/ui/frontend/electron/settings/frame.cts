@@ -32,10 +32,10 @@ export function initialSettingsPane(args: string[]) {
 export function settingsWindowOptions(platform: string) {
   return {
     width: 740, height: 580, useContentSize: true,
-    resizable: false, maximizable: false, fullscreenable: false,
+    minWidth: 320, minHeight: 265, maximizable: false, fullscreenable: false,
     ...(platform === 'linux' ? {
-      // A normal XWayland window is tiled, even when given initial bounds.
-      type: 'dialog' as const,
+      type: 'dialog' as const, titleBarStyle: 'hidden' as const,
+      titleBarOverlay: {height: 28},
     } : {}),
     ...(platform === 'darwin' ? {
       titleBarStyle: 'hiddenInset' as const,
