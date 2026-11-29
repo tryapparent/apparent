@@ -71,3 +71,40 @@ impl Drop for ScreenCaptureSession {
         }
     }
 }
+
+#[cfg(test)]
+#[test]
+fn empty_screen_stop_distinguishes_worker_exits_without_exporting_panic_text() {
+    use std::sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU64}};
+    use super::{CandidateBuffer, Route};
+
+    for (worker, expected) in [
+        (None, "missing"),
+        (Some(std::thread::spawn(|| panic!("private sampler panic"))), "panicked"),
+        (Some(std::thread::spawn(|| None)), "returned"),
+    ] {
+        let mut buffer = CandidateBuffer::new(1 << 20);
+        buffer.set_sampling_route(Route::Screenshot);
+        let session = ScreenCaptureSession {
+            started_at: Instant::now(),
+            stopping: Arc::new(AtomicBool::new(false)),
+            urgent_snapshot: Arc::new(AtomicBool::new(true)),
+            frames: Arc::new(Mutex::new(buffer)),
+            real_frame_seen: Arc::new(AtomicBool::new(false)),
+            startup_failed: Arc::new(AtomicBool::new(false)),
+            #[cfg(target_os = "macos")]
+            native_stop: None,
+            video_offset_ms: Arc::new(AtomicU64::new(0)),
+            sampler_thread: worker,
+            #[cfg(target_os = "linux")]
+            storage_dir: None,
+            _recording: crate::capture::engine::bundle::retention::Recording::start(),
+        };
+        let (recording, diagnostics) = session.stop_with_sampling();
+        assert!(recording.frames.is_empty());
+        assert!(recording.video.is_none());
+        assert_eq!(serde_json::to_value(diagnostics).unwrap(), serde_json::json!({
+            "route": "screenshot", "last_rejection": null, "worker_exit": expected,
+        }));
+    }
+}

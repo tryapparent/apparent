@@ -1,6 +1,26 @@
 {
   "scenarios": [
     {
+      "id": "capture-empty-frame-diagnostics",
+      "description": "Verify the bounded diagnostics for a capture that ends with zero safe frames.",
+      "platforms": ["linux", "macos"],
+      "userEntryPoint": "Finish a screen capture that has produced no safe frames, with error reporting enabled.",
+      "prerequisites": [
+        "A native test build, a private temporary directory, and loopback HTTP. The tests use synthetic input."
+      ],
+      "runner": {
+        "path": "engine/diagnostics/reporting/sampling.rs",
+        "instructions": "Run cargo test --locked --bin apparent empty_screen_stop and cargo test --locked --bin apparent finalization_report_identifies_real_empty_frame_failure."
+      },
+      "expectedEvidence": [
+        "The sampler reports a missing worker, panic, or normal return when no safe frame or rejection was recorded.",
+        "The finalization reporter sends the typed outcome through the consent-gated loopback transport. A recorded rejection takes precedence. The payload omits media, paths, and error text from the fixture."
+      ],
+      "limits": [
+        "The fixtures exercise native stop, finalization and local HTTP transport. They simulate the screen sampler and send no events to PostHog."
+      ]
+    },
+    {
       "id": "capture-start-permission-receipt",
       "description": "Check the permission refusal returned by same-user GUI capture control.",
       "platforms": ["macos"],
