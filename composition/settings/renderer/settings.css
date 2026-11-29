@@ -156,7 +156,7 @@
     inset-inline-end: 16px;
     width: 280px;
     max-width: calc(100vw - 32px);
-    max-height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px - var(--settings-titlebar-inset, 0px));
     overflow-y: auto;
     background: var(--apparent-carbon);
     color: var(--apparent-paper);
@@ -234,8 +234,7 @@
 }
 .settings-shell[data-titlebar="linux"] {
   --settings-titlebar-inset: env(titlebar-area-height, 28px);
-  margin-top: var(--settings-titlebar-inset);
-  height: calc(100vh - var(--settings-titlebar-inset));
+  padding-top: var(--settings-titlebar-inset);
 }
 @media (min-width: 701px) {
   .settings-shell[data-titlebar="linux"]
@@ -290,7 +289,7 @@
     position: fixed;
     top: calc(8px + var(--settings-titlebar-inset, 0px));
     inset-inline-end: 16px;
-    max-height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px - var(--settings-titlebar-inset, 0px));
   }
 }
 @media (max-width: 700px) and (max-height: 420px) {
