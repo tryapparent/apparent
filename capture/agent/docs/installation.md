@@ -7,11 +7,8 @@ for `inspect` and `fetch`. Use the full AppImage below for `zoom`.
 ## Linux AppImage (Ubuntu 24.04+, x86_64 or aarch64)
 
 Use the official [GitHub releases](https://github.com/tryapparent/apparent/releases).
-Linux `linux-main-<commit>` releases are previews.
-The example below pins the official 0.3.13 preview. To update, choose one Linux
-release and replace **both** `tag` and `version` with its exact values. Confirm it
-contains the matching AppImage and `.sha256` asset; do not select an arbitrary glob
-or use GitHub's latest release (which may be for another platform).
+Choose a `linux-main-v2-<commit>` release with matching AppImage and `.sha256`
+assets. The example pins 0.22.19. Update both `tag` and `version` together.
 
 Prerequisites: `curl`, CA certificates, `sha256sum`, and the Ubuntu runtime
 libraries `libasound2t64` and `libxcb1` (plus their dependencies). Minimal
@@ -32,8 +29,8 @@ case "$(uname -m)" in
   aarch64|arm64) arch=aarch64 ;;
   *) echo 'Supported Linux architectures: x86_64, aarch64' >&2; exit 1 ;;
 esac
-tag=linux-main-e758a9b8a50891718498b6ad6ae7b76072647f26
-version=0.3.13
+tag=linux-main-v2-150cf82451d8f3b8b35b2ebd3749330425cef7d1
+version=0.22.19
 asset="Apparent-${version}-linux-${arch}.AppImage"
 install_dir="$HOME/.local/share/apparent-cli/$tag-$arch"
 mkdir -p "$(dirname "$install_dir")"
@@ -45,12 +42,10 @@ curl --fail --location --proto '=https' --tlsv1.2 "$base/$asset.sha256" -o "$ass
 sha256sum --check "$asset.sha256"
 chmod +x "$asset"
 ./"$asset" --appimage-extract >/dev/null
-# Keep the entire extracted tree, including usr/lib; do not copy just the binary.
 cat > apparent <<'WRAPPER'
 #!/bin/sh
-root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-export LD_LIBRARY_PATH="$root/squashfs-root/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$root/squashfs-root/usr/bin/apparent" "$@"
+appdir=$(CDPATH= cd -- "$(dirname -- "$0")/squashfs-root" && pwd) || exit 1
+APPDIR="$appdir" exec "$appdir/AppRun" "$@"
 WRAPPER
 chmod +x apparent
 export PATH="$install_dir:$PATH"
@@ -61,15 +56,10 @@ apparent fetch --help
 
 Run `pwd` and add that installation directory to your shell's PATH for future
 sessions, or invoke its `apparent` wrapper by absolute path. Keep that wrapper
-beside `squashfs-root`; moving it alone breaks library discovery. Re-run these
-instructions with a different release directory to update; switch PATH only
-after checking the new version. Extracted CLI installs are managed this way,
-not through the desktop AppImage updater.
-
-This extraction path avoids mounting via FUSE and bypasses the AppImage launcher.
-It does not establish why a particular sandbox's ordinary launcher fails. A host
-that forbids executing downloaded binaries remains unsupported by these commands;
-installation success does not prove ChatGPT fetch compatibility.
+beside `squashfs-root`. `AppRun` uses `APPDIR` to select the bundled GStreamer
+plugins and helpers. Recreate older wrappers that invoke `usr/bin/apparent`
+directly. To update, repeat these steps in a new release directory and verify
+the version before switching PATH. This route runs without a FUSE mount.
 
 ## Read a remote capture
 

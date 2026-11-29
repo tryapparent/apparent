@@ -1,6 +1,24 @@
 {
   "scenarios": [
     {
+      "id": "extracted-appimage-media-runtime",
+      "description": "Verify that the extracted CLI uses the AppImage's bundled GStreamer when the host has a different version.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Install the checksummed AppImage using the extracted CLI instructions and import a synthetic H.264 MP4 with the apparent wrapper.",
+      "prerequisites": [
+        "A disposable Linux guest with host GStreamer, a checksummed AppImage and a synthetic H.264 MP4."
+      ],
+      "runner": {
+        "instructions": "capture/agent/docs/installation.md#linux-appimage-ubuntu-2404-x86_64-or-aarch64"
+      },
+      "expectedEvidence": [
+        "The wrapper imports the movie and the bundle preserves its video bytes. A private GStreamer registry trace shows the extracted AppImage plugin directory."
+      ],
+      "limits": [
+        "This checks the extracted CLI launcher and synthetic media import. Desktop updates and the original reporter's local package require their own evidence."
+      ]
+    },
+    {
       "id": "cli-workflow-trace",
       "description": "Verify the installed CLI trace command and content-free local report against a synthetic video.",
       "platforms": ["linux", "macos"],
