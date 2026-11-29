@@ -1,11 +1,21 @@
 use super::*;
+use crate::capture::engine::runtime::recording::diagnostics::{
+    Stage, sampling::{Rejection, Route, Sampling}, with_sampling,
+};
 
 #[test]
 fn finalization_report_identifies_real_empty_frame_failure_without_private_content() {
-    use crate::capture::engine::runtime::recording::diagnostics::{
-        Stage, sampling::{Rejection, Route, Sampling}, with_sampling,
-    };
+    let mut rejected = Sampling::new(Route::Screenshot);
+    rejected.last_rejection = Some(Rejection::PrivacyPrompt);
+    check_empty_frame_report(rejected.after_worker_exit(&Some(Ok(()))), json!({
+        "route": "screenshot", "last_rejection": "privacy_prompt",
+    }));
+    check_empty_frame_report(Sampling::new(Route::Screenshot).after_worker_exit(&Some(Ok(()))), json!({
+        "route": "screenshot", "last_rejection": null, "worker_exit": "returned",
+    }));
+}
 
+fn check_empty_frame_report(sampling: Sampling, expected: Value) {
     let scratch = Scratch::new();
     let movie = scratch.0.join("private-recording-canary.mp4");
     std::fs::write(&movie, b"synthetic movie").unwrap();
@@ -17,10 +27,6 @@ fn finalization_report_identifies_real_empty_frame_failure_without_private_conte
             duration_ms: 100, video_offset_ms: 0, video_ink: None,
         }, vec![], vec![], None, None, Default::default(), None,
     );
-    let sampling = Sampling {
-        route: Route::Screenshot,
-        last_rejection: Some(Rejection::PrivacyPrompt),
-    };
     let error = with_sampling(finalized, Stage::Publication, Some(sampling)).unwrap_err();
     assert!(error.to_string().contains("private-recording-canary.mp4"));
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -34,10 +40,7 @@ fn finalization_report_identifies_real_empty_frame_failure_without_private_conte
     let reporter = Reporter::start(scratch.config(), "phc_synthetic".into(), endpoint).unwrap();
     reporter.enqueue(|consent| Report::finalization(&error, std::panic::Location::caller(), consent));
     let payload = server.join().unwrap();
-    assert_eq!(payload["properties"]["finalization"]["screen_sampling"], json!({
-        "route": "screenshot",
-        "last_rejection": "privacy_prompt",
-    }));
+    assert_eq!(payload["properties"]["finalization"]["screen_sampling"], expected);
     let stages = payload["properties"]["finalization"]["stages"].as_array().expect("structured finalization stages");
     assert!(stages.iter().any(|frame| frame["stage"] == "no_safe_frames"));
     assert!(stages.iter().any(|frame| frame["file"] == "capture/engine/bundle/bundle_processing.rs" && frame["line"].as_u64().unwrap() > 0));
