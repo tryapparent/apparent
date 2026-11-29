@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import {
@@ -8,6 +9,37 @@ import {
   launchRecording,
   settingsFixture,
 } from "./recording-settings-harness.ts";
+
+test("Recording startup failures report the missing Electron module", {
+  timeout: 30_000,
+}, async () => {
+  const app = await mkdtemp(join(tmpdir(), "recording-startup-"));
+  try {
+    await writeFile(join(app, "package.json"), '{"main":"main.cjs"}');
+    await writeFile(join(app, "main.cjs"), `
+      const { app } = require("electron");
+      app.whenReady().then(() => {
+        try {
+          require("./missing-recording-startup.cjs");
+        } catch (error) {
+          console.error(error.message);
+          app.exit(1);
+        }
+      });
+    `);
+    const { open, close } = await launchRecording(app);
+    try {
+      await assert.rejects(
+        open(),
+        /Electron stderr:[\s\S]*Cannot find module '\.\/missing-recording-startup\.cjs'/,
+      );
+    } finally {
+      await close();
+    }
+  } finally {
+    await rm(app, { recursive: true, force: true });
+  }
+});
 
 test("staged Recording opens directly, receives native facts and saves only on its active route", {
   timeout: 60_000,

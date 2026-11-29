@@ -13,7 +13,7 @@ const frontend = fileURLToPath(
 const loadFrontendDependency = createRequire(join(frontend, "package.json"));
 export const { chromium, expect } = loadFrontendDependency("@playwright/test");
 
-export async function launchRecording() {
+export async function launchRecording(app?: string) {
   const home = await mkdtemp(join(tmpdir(), "recording-pane-"));
   const stage = process.env.APPARENT_RECORDING_STAGE;
   const runtime = stage
@@ -28,7 +28,7 @@ export async function launchRecording() {
     runtime,
     [
       "--no-sandbox",
-      stage ? join(stage, "app") : frontend,
+      app ?? (stage ? join(stage, "app") : frontend),
       "--settings-storage",
       "--settings-recording",
       "--settings-parent",
@@ -44,46 +44,65 @@ export async function launchRecording() {
       stdio: "pipe",
     },
   );
-  const exited = new Promise((resolve) => child.once("exit", resolve));
+  const exited = new Promise((resolve) => child.once("close", resolve));
+  let stderr = "";
+  const endpoint = new Promise<string | Error>((resolve) => {
+    const timer = setTimeout(() => {
+      resolve(Error("Timed out waiting for the Settings DevTools endpoint"));
+    }, 10_000).unref();
+    const finish = (result: string | Error) => {
+      clearTimeout(timer);
+      resolve(result);
+    };
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr = (stderr + chunk).slice(-8192);
+      const match = stderr.match(
+        /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[^\s]+)\s/,
+      );
+      if (match) finish(match[1]);
+    });
+    child.once("error", finish);
+    child.once("close", (code, signal) =>
+      finish(Error(`Settings exited with ${signal ?? code}`)),
+    );
+  });
   const send = (message: object) =>
     child.stdin.write(JSON.stringify(message) + "\n");
   let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>> | undefined;
   async function open() {
-    const endpoint = await new Promise<string>((resolve, reject) => {
-      let stderr = "";
-      child.stderr.on("data", (chunk) => {
-        stderr += String(chunk);
-        const match = stderr.match(
-          /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[^\s]+)/,
-        );
-        if (match) resolve(match[1]);
-      });
-      child.once("error", reject);
-      child.once("exit", (code) =>
-        reject(Error(`Settings exited ${code}: ${stderr.slice(-1000)}`)),
+    try {
+      const url = await endpoint;
+      if (url instanceof Error) throw url;
+      browser = await chromium.connectOverCDP(url, { timeout: 10_000 });
+      const context = browser.contexts()[0];
+      const page =
+        context.pages()[0] ??
+        (await context.waitForEvent("page", { timeout: 10_000 }));
+      const session = await context.newCDPSession(page);
+      async function setVariant(width: number, colorScheme: "light" | "dark") {
+        await session.send("Emulation.setDeviceMetricsOverride", {
+          width,
+          height: 530,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+        await page.evaluate(() => document.fonts.ready);
+        assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), [
+          width,
+          530,
+        ]);
+      }
+      return { page, setVariant };
+    } catch (cause) {
+      const details = stderr.trimEnd();
+      if (!details) throw cause;
+      const message = cause instanceof Error ? cause.message : String(cause);
+      throw new Error(
+        `Recording Settings startup failed: ${message}\nElectron stderr:\n${details}`,
+        { cause },
       );
-    });
-    browser = await chromium.connectOverCDP(endpoint);
-    const context = browser.contexts()[0];
-    const page =
-      context.pages()[0] ??
-      (await context.waitForEvent("page", { timeout: 10_000 }));
-    const session = await context.newCDPSession(page);
-    async function setVariant(width: number, colorScheme: "light" | "dark") {
-      await session.send("Emulation.setDeviceMetricsOverride", {
-        width,
-        height: 530,
-        deviceScaleFactor: 1,
-        mobile: false,
-      });
-      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-      await page.evaluate(() => document.fonts.ready);
-      assert.deepEqual(await page.evaluate(() => [innerWidth, innerHeight]), [
-        width,
-        530,
-      ]);
     }
-    return { page, setVariant };
   }
   async function close() {
     await browser?.close().catch(() => {});
@@ -92,7 +111,7 @@ export async function launchRecording() {
       exited,
       new Promise((resolve) => setTimeout(resolve, 3000)),
     ]);
-    if (child.exitCode === null) {
+    if (child.exitCode === null && child.signalCode === null) {
       child.kill("SIGKILL");
       await exited;
     }
