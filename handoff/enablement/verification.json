@@ -1,6 +1,24 @@
 {
   "scenarios": [
     {
+      "id": "traced-appimage-clipboard",
+      "description": "Verify the text offered by a released AppImage under a Linux test tracer.",
+      "platforms": ["linux-x11"],
+      "userEntryPoint": "Run the AppImage copy command with a synthetic bundle on an isolated X11 display.",
+      "prerequisites": [
+        "A verified AppImage, a synthetic bundle, Xvfb, strace and a separate X11 clipboard reader."
+      ],
+      "runner": {
+        "instructions": "handoff/enablement/clipboard/README.md"
+      },
+      "expectedEvidence": [
+        "If FUSE launch is refused under tracing, retain that trace. Verify that the extract-and-run invocation reaches the copy command and the separate reader sees the exact synthetic bundle path."
+      ],
+      "limits": [
+        "This checks an isolated X11 selection while the copy command owns it. Compositor behavior and post-exit persistence need separate checks."
+      ]
+    },
+    {
       "id": "destination-keyboard-focus",
       "description": "Open the T3 destination picker with Down as soon as the recording pill presents it.",
       "platforms": ["linux-x11", "macos"],
