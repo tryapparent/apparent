@@ -140,8 +140,9 @@ fn hosted_inspect_and_zoom_shared_destinations_explain_private_retry() {
             "Connect download destination directory",
             "Unsafe shared or unowned directory tree",
             "group or other users have write permission",
-            "Retry from a private working directory",
-            "apparent inspect --out",
+            "Inspect defaults to the current working directory",
+            "Retry from a private directory",
+            "apparent inspect CAPTURE_ID --out /private/recording.apparent",
         ] {
             assert!(diagnostic.contains(expected), "{stderr}");
         }
