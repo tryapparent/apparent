@@ -258,11 +258,88 @@
 .settings-shell[data-titlebar] #settings-account .disclosure-panel {
   -webkit-app-region: no-drag;
 }
+.settings-shell[data-window-gestures]
+  :is(
+    .settings-titlebar,
+    .settings-brand,
+    .settings-page-heading,
+    .settings-sidebar
+  ) {
+  -webkit-app-region: no-drag;
+}
+.settings-shell[data-window-gestures]
+  :is(
+    .settings-titlebar,
+    .settings-brand,
+    .settings-page-heading,
+    .settings-window-edge
+  ) {
+  touch-action: none;
+}
+.settings-window-edge {
+  position: fixed;
+  z-index: 2;
+  --settings-edge: 6px;
+  --settings-corner: 12px;
+}
+.settings-window-edge:is([data-window-edge="n"], [data-window-edge="s"]) {
+  inset-inline: var(--settings-corner);
+  height: var(--settings-edge);
+  cursor: ns-resize;
+}
+.settings-window-edge:is([data-window-edge="w"], [data-window-edge="e"]) {
+  inset-block: var(--settings-corner);
+  width: var(--settings-edge);
+  cursor: ew-resize;
+}
+.settings-window-edge:is(
+  [data-window-edge="nw"],
+  [data-window-edge="ne"],
+  [data-window-edge="sw"],
+  [data-window-edge="se"]
+) {
+  width: var(--settings-corner);
+  height: var(--settings-corner);
+}
+.settings-window-edge:is([data-window-edge="nw"], [data-window-edge="se"]) {
+  cursor: nwse-resize;
+}
+.settings-window-edge:is([data-window-edge="ne"], [data-window-edge="sw"]) {
+  cursor: nesw-resize;
+}
+.settings-window-edge:is(
+  [data-window-edge="n"],
+  [data-window-edge="nw"],
+  [data-window-edge="ne"]
+) {
+  top: 0;
+}
+.settings-window-edge:is(
+  [data-window-edge="s"],
+  [data-window-edge="sw"],
+  [data-window-edge="se"]
+) {
+  bottom: 0;
+}
+.settings-window-edge:is(
+  [data-window-edge="w"],
+  [data-window-edge="nw"],
+  [data-window-edge="sw"]
+) {
+  left: 0;
+}
+.settings-window-edge:is(
+  [data-window-edge="e"],
+  [data-window-edge="ne"],
+  [data-window-edge="se"]
+) {
+  right: 0;
+}
 @media (max-width: 700px) {
   .settings-shell[data-titlebar="darwin"] .settings-titlebar {
     display: none;
   }
-  .settings-shell[data-titlebar] .settings-sidebar {
+  .settings-shell[data-titlebar]:not([data-window-gestures]) .settings-sidebar {
     -webkit-app-region: drag;
   }
   .settings-shell[data-titlebar]

@@ -32,6 +32,11 @@ window decorations. The account and compact navigation controls remain clickable
 Long panes and enlarged text scroll, and navigation moves above the pane at
 compact widths.
 
+On Hyprland with XWayland, Settings handles heading and edge gestures through
+Electron's window bounds API. Hyprland 0.56.2 ignores the X11 interactive
+move and resize requests that Electron normally sends. The gesture is scoped
+to the focused Settings window and ends on pointer release or focus loss.
+
 Settings has one Electron presentation on Linux and macOS. A child exit closes
 the session, releases the Recording meter and shortcut editor, and allows the
 next Settings request to launch a new child. When package resources are missing

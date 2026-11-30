@@ -5,12 +5,64 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import {
+  settingsWindowGestures,
+  settingsWindowGesturesEnabled,
+} from "../window/gestures.ts";
 
 const frontend = fileURLToPath(
   new URL("../../../capture/desktop/ui/frontend/", import.meta.url),
 );
 const load = createRequire(path.join(frontend, "package.json"));
 const { _electron: electron, expect } = load("@playwright/test");
+
+test("only XWayland Settings on Hyprland uses window gestures", () => {
+  assert.equal(settingsWindowGesturesEnabled("linux", true, "hyprland"), true);
+  assert.equal(
+    settingsWindowGesturesEnabled("linux", false, "hyprland"),
+    false,
+  );
+  assert.equal(settingsWindowGesturesEnabled("linux", true, undefined), false);
+  assert.equal(
+    settingsWindowGesturesEnabled("darwin", false, "hyprland"),
+    false,
+  );
+});
+
+test("Settings gestures use native pointer motion and preserve the opposite resize edge", () => {
+  let point = { x: 300, y: 200 };
+  let bounds = { x: 240, y: 100, width: 740, height: 580 };
+  let focused = true;
+  const gesture = settingsWindowGestures(
+    {
+      getBounds: () => bounds,
+      setBounds: (next) => {
+        bounds = next;
+      },
+      getMinimumSize: () => [320, 265],
+      isFocused: () => focused,
+    },
+    () => point,
+  );
+  gesture("move");
+  point = { x: 350, y: 220 };
+  gesture("update");
+  assert.deepEqual(bounds, { x: 290, y: 120, width: 740, height: 580 });
+  gesture("finish");
+  point = { x: 430, y: 280 };
+  gesture("update");
+  assert.deepEqual(bounds, { x: 290, y: 120, width: 740, height: 580 });
+  gesture("nw");
+  point = { x: 970, y: 730 };
+  gesture("update");
+  assert.deepEqual(bounds, { x: 710, y: 435, width: 320, height: 265 });
+  focused = false;
+  gesture("update");
+  focused = true;
+  point = { x: 930, y: 690 };
+  gesture("update");
+  assert.deepEqual(bounds, { x: 710, y: 435, width: 320, height: 265 });
+});
 
 for (const pane of ["About", "General"]) {
   test(`Settings opens at its default size and can resize from ${pane}`, async () => {

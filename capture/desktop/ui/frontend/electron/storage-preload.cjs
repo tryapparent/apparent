@@ -1,13 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('apparentSettingsTitlebar', ['darwin', 'linux'].includes(process.platform) ? process.platform : '');
+if (process.argv.includes('--apparent-settings-window-gestures')) contextBridge.exposeInMainWorld('apparentSettingsWindowGesture', action => ipcRenderer.invoke('apparent:settings-window-gesture', action));
 contextBridge.exposeInMainWorld('apparentSettingsRoute', callback => {
   let live = true, received = false;
-  const listener = (_event, pane) => { received = true; if (live) callback(pane); };
-  ipcRenderer.on('apparent:settings-route', listener);
+  const unsubscribe = subscribe('apparent:settings-route', pane => { received = true; if (live) callback(pane); });
   void ipcRenderer.invoke('apparent:settings-route').then(pane => {
     if (live && !received && ['general', 'agents', 'about', 'labs', 'recording', 'handoff', 'permissions', 'storage'].includes(pane)) callback(pane);
   }).catch(() => {});
-  return () => { live = false; ipcRenderer.removeListener('apparent:settings-route', listener); };
+  return () => { live = false; unsubscribe(); };
 });
 
 contextBridge.exposeInMainWorld('apparentOpenRouter', action => ipcRenderer.invoke('apparent:openrouter-preference', action));

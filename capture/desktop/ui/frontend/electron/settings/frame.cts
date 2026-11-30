@@ -29,19 +29,6 @@ export function initialSettingsPane(args: string[]) {
   if (args.includes('--settings-storage')) return destinations.find(pane => args.includes(`--settings-${pane}`));
 }
 
-export function settingsWindowOptions(platform: string) {
-  return {
-    width: 740, height: 580, useContentSize: true,
-    minWidth: 320, minHeight: 265, maximizable: false, fullscreenable: false,
-    ...(platform === 'linux' ? {
-      type: 'dialog' as const, titleBarStyle: 'hidden' as const,
-      titleBarOverlay: {height: 28},
-    } : {}),
-    ...(platform === 'darwin' ? {
-      titleBarStyle: 'hiddenInset' as const,
-      acceptFirstMouse: true,
-    } : {}),
-  };
-}
+export { bindSettingsWindow, settingsWindowGesturesEnabled, settingsWindowOptions, validateSettingsEvent } from "../../../../../../composition/settings/window/gestures.ts";
 
 export { SettingsHosts } from "../../../../../../composition/settings/hosts.ts";

@@ -60,6 +60,25 @@
       ]
     },
     {
+      "id": "settings-hyprland-window-gestures",
+      "description": "Verify direct Settings move and resize on Hyprland under XWayland.",
+      "platforms": ["linux-hyprland"],
+      "userEntryPoint": "Open Settings, drag the title strip or page heading, then drag a window edge or corner.",
+      "prerequisites": [
+        "The installed Settings candidate in a disposable Omarchy guest with the runner's mouse input profile."
+      ],
+      "runner": {
+        "path": "capture/desktop/docs/native-testing.md",
+        "instructions": "Use the isolated guest runner and QMP mouse profile. Read the Settings client's bounds from hyprctl clients before and after each direct drag. Verify that controls still receive clicks and keyboard focus after resizing."
+      },
+      "expectedEvidence": [
+        "Dragging the heading moves the window without changing its size. Dragging the bottom-right or top-left corner changes its size while preserving the opposite corner. Further pointer motion after release leaves the window bounds stable."
+      ],
+      "limits": [
+        "The About window smoke suite exercises the bounds adapter with scripted pointer positions. Physical pointer and compositor behavior require the isolated native check."
+      ]
+    },
+    {
       "id": "linux-tray-video-export",
       "description": "Verify the video export label and action in Waybar.",
       "platforms": ["linux-hyprland"],

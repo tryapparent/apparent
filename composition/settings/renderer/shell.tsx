@@ -1,6 +1,7 @@
 import {
   type DetailedHTMLProps,
   type HTMLAttributes,
+  type PointerEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -39,6 +40,7 @@ import "./settings.css";
 import wordmark from "../../../shared/assets/brand/apparent-wordmark.svg";
 import { Button } from "@apparent/ui/button";
 import { DisclosureMenu } from "@apparent/ui/disclosure-menu";
+import { settingsResizeEdges } from "../window/gestures";
 
 const panes = [
   "General",
@@ -104,6 +106,7 @@ declare global {
   interface Window {
     apparentSettingsMounted?: () => Promise<void>;
     apparentSettingsTitlebar?: string;
+    apparentSettingsWindowGesture?: (action: string) => Promise<void>;
   }
   interface Window {
     apparentSettingsRoute?: (callback: (pane: string) => void) => () => void;
@@ -134,6 +137,8 @@ function Settings() {
       "Storage",
   );
   const content = useRef<HTMLElement>(null);
+  const windowPointer = useRef<number | null>(null);
+  const windowGesture = window.apparentSettingsWindowGesture;
   const connect = useConnectSettings(current === "General");
   useLayoutEffect(
     () =>
@@ -196,11 +201,68 @@ function Settings() {
       </Button>
     );
   }
+  function beginWindowGesture(event: PointerEvent<HTMLDivElement>) {
+    const { target, button, pointerId } = event;
+    if (
+      button !== 0 ||
+      !(target instanceof Element) ||
+      windowPointer.current !== null
+    )
+      return;
+    if (
+      target.closest(
+        "button, a, input, select, textarea, [role=button], .disclosure-panel",
+      )
+    )
+      return;
+    const edge =
+      target.closest<HTMLElement>("[data-window-edge]")?.dataset.windowEdge;
+    if (
+      !edge &&
+      !target.closest(
+        ".settings-titlebar, .settings-brand, .settings-page-heading",
+      )
+    )
+      return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(pointerId);
+    windowPointer.current = pointerId;
+    void windowGesture?.(edge ?? "move").catch(() => {});
+  }
+  function finishWindowGesture(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerId !== windowPointer.current) return;
+    windowPointer.current = null;
+    void windowGesture?.("finish").catch(() => {});
+  }
   return (
     <div
       className={`settings-shell${current === "General" ? " settings-general-shell" : ""}`}
       data-titlebar={window.apparentSettingsTitlebar}
+      data-window-gestures={Boolean(windowGesture) || undefined}
+      onPointerDown={windowGesture ? beginWindowGesture : undefined}
+      onPointerMove={
+        windowGesture
+          ? (event) => {
+              if (event.pointerId !== windowPointer.current) return;
+              if (event.buttons & 1)
+                void windowGesture("update").catch(() => {});
+              else finishWindowGesture(event);
+            }
+          : undefined
+      }
+      onPointerUp={windowGesture ? finishWindowGesture : undefined}
+      onPointerCancel={windowGesture ? finishWindowGesture : undefined}
+      onLostPointerCapture={windowGesture ? finishWindowGesture : undefined}
     >
+      {windowGesture &&
+        settingsResizeEdges.map((edge) => (
+          <div
+            className="settings-window-edge"
+            key={edge}
+            data-window-edge={edge}
+            aria-hidden="true"
+          />
+        ))}
       {window.apparentSettingsTitlebar && (
         <div className="settings-titlebar" aria-hidden="true" />
       )}

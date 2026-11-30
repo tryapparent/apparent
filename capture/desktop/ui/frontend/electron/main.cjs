@@ -73,7 +73,7 @@ function startControls() {
 
 if(process.argv.includes('--controls')) { startControls(); }
 else if(process.argv.includes('--onboarding')) { require('./onboarding.cjs'); } else {
-const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, nativeTheme, clipboard } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, session, shell, nativeTheme, clipboard, screen } = require('electron');
 const os = require('node:os');
 let exitWithReports = code => app.exit(code);
 if (process.env.APPARENT_DESKTOP_REPORTING === '1') {
@@ -93,6 +93,8 @@ nativeTheme.themeSource = 'system';
 const frame = require('./settings/frame.cjs');
 let pane = frame.initialSettingsPane(process.argv);
 const settings = !!pane;
+const settingsGestures = settings && frame.settingsWindowGesturesEnabled(
+  process.platform, process.argv.includes('--ozone-platform=x11'), process.env.HYPRLAND_INSTANCE_SIGNATURE);
 const hasSettingsParent = process.argv.includes('--settings-parent');
 const settingsHosts = new frame.SettingsHosts(action => process.stdout.write(JSON.stringify(action) + '\n'));
 let generalState;
@@ -140,6 +142,7 @@ app.whenReady().then(() => {
     backgroundColor: followWindowTheme.backgroundColor(nativeTheme),
     webPreferences: {
       preload: path.join(__dirname, settings ? 'storage-preload.cjs' : 'preload.cjs'),
+      additionalArguments: settingsGestures ? ['--apparent-settings-window-gestures'] : [],
       contextIsolation: true, nodeIntegration: false, sandbox: true,
       webSecurity: true, spellcheck: false,
     },
@@ -195,31 +198,16 @@ app.whenReady().then(() => {
   let pending;
   let lastRead = 0;
   let lastResult = { status: 'disconnected' };
-  const validate = (event, args) => {
-    if (window.isDestroyed() || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame ||
-        event.senderFrame.url !== page + settingsHash || args.length !== 0) throw new Error('Forbidden bridge request');
-  };
+  const validate = (event, args) => frame.validateSettingsEvent(window, event, page + settingsHash, args);
   const validateFoundation = (event, args) => {
     if (settings) throw new Error('Unavailable in Storage Settings');
     validate(event, args);
   };
-  ipcMain.handle('apparent:settings-mounted', (event, ...args) => {
-    validate(event, args);
-    if (!settings) throw new Error('Unavailable outside Settings');
-    if (settingsClosing || window.isDestroyed()) return;
-    settingsCommitted = true;
-    return showSettings();
-  });
-  ipcMain.handle('apparent:settings-route', (event, ...args) => {
-    validate(event, args);
-    if (!settings) throw new Error('Unavailable outside the shared Settings shell');
-    return pane;
-  });
-  ipcMain.handle('apparent:settings-frame-ready', (event, ...args) => {
-    validate(event, args);
-    if (!settings) throw new Error('Unavailable outside Settings');
-    settingsPainted = true;
-    return showSettings();
+  frame.bindSettingsWindow(ipcMain, validate, {
+    settings, route: () => pane,
+    mounted: () => { if (!settingsClosing) { settingsCommitted = true; return showSettings(); } },
+    painted: () => { settingsPainted = true; return showSettings(); },
+    ...(settingsGestures ? { gesture: { window, cursor: () => screen.getCursorScreenPoint() } } : {}),
   });
   ipcMain.handle('apparent:general-read', (event, ...args) => {
     validate(event, args);
