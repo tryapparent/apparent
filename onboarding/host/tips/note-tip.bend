@@ -20,3 +20,21 @@ def tip_due(previous: U32) -> Bool:
       True{}
     case other:
       False{}
+
+def draw_duration_ms() -> U32:
+  12000
+
+def draw_tip_due(seen: Bool, setup_complete: Bool, shown: Bool) -> Bool:
+  match seen:
+    case True{}:
+      match setup_complete:
+        case True{}:
+          match shown:
+            case True{}:
+              False{}
+            case False{}:
+              True{}
+        case False{}:
+          False{}
+    case False{}:
+      False{}

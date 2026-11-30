@@ -170,10 +170,7 @@ impl ApparentCoordinator {
             revision,
             clock: crate::shared::model::format_clock(self.active_recording.as_ref().map(ActiveRecording::elapsed_ms).unwrap_or(self.last_elapsed_ms)),
             reduced_motion: self.reduced_motion,
-            input_waveform: None,
-            transcript: None,
-            notice: None,
-            note_tip: None,
+            ..Default::default()
         };
         if view.phase == "recording" && view.actions.iter().any(|action| action.id == "finish" && action.enabled) {
             if let Some(CaptureSource::Screen { audio: Some(audio), .. }) = self.active_recording.as_ref().map(|recording| &recording.source) {
@@ -181,6 +178,7 @@ impl ApparentCoordinator {
                 view.input_waveform = Some(audio.input_waveform().unwrap_or([0.0; 24]));
             }
             view.note_tip = self.recording_note_tip();
+            view.draw_tip_ms = self.recording_draw_tip();
         }
         view
     }
@@ -219,7 +217,7 @@ impl ApparentCoordinator {
             return;
         }
         self.refresh_pill_presentation();
-        self.observe_note_tip();
+        self.observe_recording_tips();
         let view = self.electron_pill_view(0);
         let selection = self.electron_pill_selection();
         let completion = self.electron_pill.as_ref()

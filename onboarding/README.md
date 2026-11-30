@@ -83,6 +83,10 @@ guided practice. It persists the count in
 The tip policy and native table are verified by
 `onboarding/enablement/ci/bend/check.ts`.
 
+**Draw on your screen** appears once on the first eligible screen recording
+after setup. The separate `onboarding.drawTipShown` receipt survives restarts
+and tour replay. Setup practice, feedback and Agent recordings do not count.
+
 ## Frog after dictation
 
 **Settings → Labs → Frog after dictation** saves `labs.dictationFrog`, off by default.

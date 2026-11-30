@@ -3,6 +3,7 @@ import { Button } from "@apparent/ui/button";
 import { StickyNote } from "@apparent/ui/icons";
 import type { PillView } from "./view";
 import { InputMeter } from "./ink/input-meter";
+import { DrawReminder } from "./draw-reminder";
 import { LiveCaption } from "./live-caption";
 import {
   Check,
@@ -355,6 +356,7 @@ export function PillSurface({
           </div>
         )}
       </div>
+      {recording && view.drawTipMs != null && <DrawReminder duration={view.drawTipMs} />}
       {view.phase === "recording" && backgroundHandoff && backgroundOpen &&
         <div className="pill-background-detail" role="status">
           <strong>{backgroundHandoff.title}</strong><span>{backgroundLabel(backgroundHandoff)}</span>
