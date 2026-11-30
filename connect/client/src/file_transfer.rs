@@ -207,7 +207,7 @@ impl Client {
         ensure!(parent.is_dir(), "Output parent must already exist");
         trusted_directory_tree(parent, true).map_err(|error| {
             let message = format!(
-                "Connect download destination directory: {error}. Retry from a private working directory, or use apparent inspect --out or apparent fetch --out to choose a private destination"
+                "Connect download destination directory: {error}. Inspect defaults to the current working directory. Retry from a private directory or use apparent inspect CAPTURE_ID --out /private/recording.apparent with an existing private parent."
             );
             error.context(message)
         })?;
