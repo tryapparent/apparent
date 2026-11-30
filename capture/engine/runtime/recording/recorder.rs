@@ -96,7 +96,7 @@ impl CandidateBuffer {
 
     #[cfg(any(test, target_os = "macos"))]
     pub(crate) fn set_sampling_route(&mut self, route: Route) {
-        self.sampling = Some(Sampling { route, last_rejection: None });
+        self.sampling = Some(Sampling::new(route));
     }
 
     #[cfg(any(test, target_os = "macos"))]
@@ -283,14 +283,10 @@ impl ScreenCaptureSession {
     pub(crate) fn stop_with_sampling(mut self) -> (ScreenRecording, Option<Sampling>) {
         let duration_ms = self.elapsed_ms();
         self.stopping.store(true, Ordering::Release);
-        let video_path = self
-            .sampler_thread
-            .take()
-            .and_then(|handle| {
-                handle.thread().unpark();
-                handle.join().ok()
-            })
-            .flatten();
+        let worker_result = self.sampler_thread.take().map(|handle| {
+            handle.thread().unpark();
+            handle.join()
+        });
         let buffer = std::mem::replace(
             &mut *self
                 .frames
@@ -298,10 +294,11 @@ impl ScreenCaptureSession {
                 .unwrap_or_else(std::sync::PoisonError::into_inner),
             CandidateBuffer::new(0),
         );
-        let sampling = buffer.sampling.filter(|_| buffer.frames.is_empty());
+        let sampling = buffer.sampling.filter(|_| buffer.frames.is_empty())
+            .map(|sampling| sampling.after_worker_exit(&worker_result));
         let collected = buffer.into_stored_frames();
-        let valid_video =
-            video_path.filter(|path| path.exists() && path.metadata().is_ok_and(|m| m.len() > 0));
+        let valid_video = worker_result.and_then(Result::ok).flatten()
+            .filter(|path| path.exists() && path.metadata().is_ok_and(|m| m.len() > 0));
         #[cfg(target_os = "linux")]
         let video_ink = valid_video.as_ref().and_then(|_| platform::screen_video_ink());
         #[cfg(not(target_os = "linux"))]
