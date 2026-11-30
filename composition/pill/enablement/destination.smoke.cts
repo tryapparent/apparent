@@ -490,11 +490,11 @@ test("real pill keeps Paste by default, then selects during processing and dispa
   await expect.poll(() => app.windows().length).toBe(1);
   assert.equal(f.reads, reads);
   if (process.platform === "linux")
-    assert.equal(
-      await app.evaluate(({ BrowserWindow }) =>
-        BrowserWindow.getAllWindows()[0].isFocusable(),
-      ),
-      false,
-      "turning off restores the original non-focusable recording role",
-    );
+    await expect
+      .poll(() =>
+        app.evaluate(({ BrowserWindow }) =>
+          BrowserWindow.getAllWindows()[0]?.isFocusable(),
+        ),
+      )
+      .toBe(false);
 });

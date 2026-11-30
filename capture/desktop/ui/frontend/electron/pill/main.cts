@@ -15,7 +15,7 @@ const page=pathToFileURL(path.join(__dirname,'../../dist/pill/index.html')).href
 let sharingConfirmation=null;
 let window,current=null,buffer='',pending=false,loaded=false,placed=false,activated=false,pendingPlace=null;
 let lastInput=Date.now(),hovered=false,expected=null,rendererReady=false,readySent=false,renderDeadline=Date.now()+5000,pasteGesture=null,lastFrame='',lastRaise=0;
-let visibleWidth=0,layoutPhase=null,recordingCenterOffset=null,recordingAnchorOffset=null;
+let visibleWidth=0,layoutPhase=null,recordingCenterOffset=null,recordingAnchorOffset=null,recordingTopOffset=0;
 let capture='',pickerDismissed='',pickerFocused=false,keyboardCapture='';
 let staging=null,publishingState=false,retiringFor=null;
 let keyboardMode=false,createWindow=null,retiredWindows=[],admittedWindowId=null;
@@ -68,11 +68,7 @@ function position(bounds){
 function applyPlacement(point){
   pendingPlace=point;
   if(!window)return;
-  const physical={x:Math.round(point[0]),y:Math.round(point[1])};
-  const anchor=linux?screen.screenToDipPoint(physical):physical;
-  const area=screen.getDisplayNearestPoint(anchor).workArea;
-  const bounds=window.getBounds();
-  position({x:Math.round(area.x+area.width/2-(recordingAnchorOffset??(visibleWidth||bounds.width)/2)),y:area.y+34});placed=true;
+  position(geometry.workAreaPlacement(screen,linux,point,window.getBounds(),recordingAnchorOffset,visibleWidth,recordingTopOffset));placed=true;
 }
 function emit(message){process.stdout.write(JSON.stringify(message)+'\n');}
 function setSharingConfirmation(revision){
@@ -84,9 +80,7 @@ function setSharingConfirmation(revision){
 }
 function reportFrame(){
   if(!rendererReady || current?.phase!=='recording' || !window.isVisible())return;
-  const b=window.getBounds(),origin=linux?screen.dipToScreenPoint({x:b.x,y:b.y}):b;
-  const scale=linux?screen.getDisplayMatching(b).scaleFactor:1;
-  const frame=[origin.x,origin.y,b.width*scale,b.height*scale],revision=current.revision,key=JSON.stringify({revision,frame});
+  const frame=geometry.recordingFrame(screen,linux,window.getBounds()),revision=current.revision,key=JSON.stringify({revision,frame});
   if(key!==lastFrame){lastFrame=key;emit({revision,frame});}
 }
 function publish(next){
@@ -262,15 +256,14 @@ app.whenReady().then(()=>{
     if(current?.phase!=='hidden' && Date.now()-lastInput>5000){fail('parent_state_timeout');return;}
     try{
       const area=screen.getDisplayMatching(window.getBounds()).workArea;
-      const reserve=current.phase==='recording'?(!hyprland&&current.noteCount===0?72:0):null;
-      const size=await geometry.measureContents(window.webContents,area.width,reserve);
+      const size=await geometry.measureRecording(window,area,current.phase,current.noteCount,hyprland,recordingTopOffset);
       if(window!==measuredWindow||document!==documentGeneration||!loaded||revision!==current?.revision || size?.revision!==revision || !Number.isFinite(size.width)||!Number.isFinite(size.height))return false;
       const width=Math.min(area.width,Math.max(100,Math.ceil(size.width)));
       const height=Math.min(area.height,Math.max(hyprland?1:58,Math.ceil(size.height)));
       const before=window.getBounds(),visible=window.isVisible();
       const windowHeight=hyprland&&keyboardMode&&visible?Math.max(before.height,height):height;
       const resized=before.width!==width || before.height!==windowHeight;
-      const nextVisibleWidth=width-(reserve??0);
+      const nextVisibleWidth=width-(size.reserve??0);
       const nextLayoutKey=JSON.stringify([document,revision,width,height,size.regions]);
       if(nextLayoutKey!==layoutKey){layoutKey=nextLayoutKey;++layoutGeneration;}
       const measuredLayout=layoutGeneration, stale=()=>window!==measuredWindow||window.isDestroyed()||document!==documentGeneration||measuredLayout!==layoutGeneration||!loaded||revision!==current?.revision;
@@ -282,7 +275,10 @@ app.whenReady().then(()=>{
       const phaseChanged=layoutPhase!==current.phase;
       const previousCenter=phaseChanged?recordingAnchorOffset??(visibleWidth||before.width)/2:recordingCenterOffset??before.width/2;
       const nextCenter=phaseChanged?size.recordingAnchor??nextVisibleWidth/2:size.recordingCenter??width/2;
-      if(resized||phaseChanged||previousCenter!==nextCenter)position({x:Math.round(before.x+previousCenter-nextCenter),y:before.y,width,height:windowHeight});
+      const nextTop=size.recordingTop??0;
+      if(resized||phaseChanged||previousCenter!==nextCenter||recordingTopOffset!==nextTop)
+        position({x:Math.round(before.x+previousCenter-nextCenter),y:Math.round(before.y+recordingTopOffset-nextTop),width,height:windowHeight});
+      recordingTopOffset=nextTop;
       recordingCenterOffset=size.recordingCenter;
       recordingAnchorOffset=size.recordingAnchor;
       visibleWidth=nextVisibleWidth;layoutPhase=current.phase;
@@ -364,7 +360,7 @@ app.whenReady().then(()=>{
     window=owned;
     if(hyprland&&!focusable)owned.setFocusable(false);
     ++documentGeneration;++layoutGeneration;layoutKey='';shapePaint=null;appliedShape=null;inputRegions=null;
-    if(!bounds){visibleWidth=0;layoutPhase=null;}
+    if(!bounds){visibleWidth=0;layoutPhase=null;recordingTopOffset=0;}
     if(bounds)position(bounds);else if(pendingPlace)applyPlacement(pendingPlace);
   window.setAlwaysOnTop(true,'screen-saver');
   if(linux)window.setVisibleOnAllWorkspaces(true);

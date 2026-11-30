@@ -17,6 +17,9 @@ export function tipTable(directory: string): string {
     import tip from "./note-tip.mjs";
     console.log(JSON.stringify({
       duration: tip.duration_ms(),
+      drawDuration: tip.draw_duration_ms(),
+      drawDue: Array.from({ length: 8 }, (_, i) =>
+        tip.draw_tip_due(Boolean(i & 1), Boolean(i & 2), Boolean(i & 4))),
       starts: [0, 1, 2, 3].map(previous =>
         [tip.recording_started(previous), tip.tip_due(previous)])
     }));
@@ -27,7 +30,9 @@ export function tipTable(directory: string): string {
 }
 
 export function nativeNoteTip(): string {
-  const { duration, starts } = JSON.parse(readFileSync(tipTablePath, "utf8"));
+  const { duration, starts, drawDuration, drawDue } = JSON.parse(
+    readFileSync(tipTablePath, "utf8"),
+  );
   assert.ok(
     Number.isSafeInteger(duration) && duration > 0 && duration <= 60000,
   );
@@ -39,7 +44,19 @@ export function nativeNoteTip(): string {
           [0, 1, 2, 3].includes(next) && typeof due === "boolean",
       ),
   );
-  return `pub(super) const DURATION_MS: u64 = ${duration};
+  assert.ok(
+    Number.isSafeInteger(drawDuration) &&
+      drawDuration > 0 &&
+      drawDuration <= 60000,
+  );
+  assert.ok(
+    Array.isArray(drawDue) &&
+      drawDue.length === 8 &&
+      drawDue.every((value) => typeof value === "boolean"),
+  );
+  return `pub(super) const DRAW_DURATION_MS: u32 = ${drawDuration};
+pub(super) const DRAW_DUE: [bool; 8] = [${drawDue.join(", ")}];
+pub(super) const DURATION_MS: u64 = ${duration};
 const STARTS: [(u64, bool); 4] = [${starts.map(([next, due]) => `(${next}, ${due})`).join(", ")}];
 `;
 }

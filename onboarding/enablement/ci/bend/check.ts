@@ -52,6 +52,8 @@ await bendScratch(async (scratch) => {
   const tips = tipTable(production);
   assert.deepEqual(JSON.parse(tips), {
     duration: 8000,
+    drawDuration: 12000,
+    drawDue: [false, false, false, true, false, false, false, false],
     starts: [
       [1, false],
       [2, false],

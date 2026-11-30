@@ -79,7 +79,7 @@ fn project(source: &Pres, revision: u64, mut facts: Facts) -> View {
         reduced_motion: false,
         transcript: None,
         notice: None,
-        note_tip: None,
+        note_tip: None, draw_tip_ms: None,
     }
 }
 fn command(revision: u64, action: &str) -> Command {

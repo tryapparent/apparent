@@ -139,3 +139,71 @@
 .pill[data-compact-completion=true] .lead { padding:0; }
 .pill[data-compact-completion=true] .controls { gap:2px; }
 .pill[data-compact-completion=true] .indicator.completed { width:17px;height:17px; }
+
+.pill:has(> .pill-draw-reminder) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pill-draw-reminder {
+  box-sizing: border-box;
+  width: min(368px, var(--pill-limit, 1200px));
+  margin-top: 8px;
+  padding: 8px 16px 16px;
+  border: 1px solid var(--apparent-border);
+  border-radius: 12px;
+  color: var(--apparent-foreground);
+  background: var(--apparent-background);
+}
+.pill[data-draw-above] > .pill-draw-reminder {
+  order: -1;
+  margin: 0 0 8px;
+}
+.pill-draw-reminder header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-inline-end: -8px;
+}
+.pill-draw-reminder h2 {
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+.pill-draw-reminder header button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.pill-draw-reminder header button:focus-visible {
+  outline: 2px solid var(--apparent-ring);
+  outline-offset: -2px;
+}
+.pill-draw-reminder figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 8px 0;
+  padding: 8px;
+  background: var(--apparent-muted);
+  border-radius: 8px;
+}
+.pill-draw-key {
+  padding: 4px 4px 2px;
+  border: 1px solid var(--apparent-muted-foreground);
+  border-radius: 8px;
+}
+.pill-draw-reminder .apparent-key {
+  padding: 0 9px;
+  font: inherit;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.pill-draw-reminder svg { max-width: 54%; }
+.pill-draw-reminder p { margin: 0; font-size: 18px; line-height: 1.5; }
+.pill-draw-ink { stroke: var(--apparent-ring); stroke-width: 3.5; stroke-linecap: round; }
+.pill-draw-pen { fill: var(--apparent-background); }
+.pill-draw-pen, .pill-draw-seam { stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
