@@ -9,6 +9,7 @@ import type {
   RecordingBridge,
   RecordingChange,
   RecordingState,
+  VideoExportOutcome,
 } from "../recording-contract";
 import { AgentContextPreference } from "./agent-context-preference";
 import { RecordingLevelFeed } from "./recording-feed";
@@ -313,6 +314,48 @@ function MacVolume({
   );
 }
 
+const exportMessages: Record<VideoExportOutcome | "exporting", string> = {
+  exporting: "Preparing video export…",
+  saved: "Video exported.",
+  cancelled: "Export cancelled.",
+  "no-capture": "Record a capture before exporting a video.",
+  busy: "A video export is already in progress. Try again when it finishes.",
+  failed: "Couldn’t export the video. Try again.",
+};
+
+function VideoExport({ bridge }: { bridge: RecordingBridge }) {
+  const [status, setStatus] = useState<VideoExportOutcome | "exporting">();
+  const exporting = status === "exporting";
+  async function exportVideo() {
+    if (exporting) return;
+    setStatus("exporting");
+    try {
+      setStatus(await bridge.exportVideo());
+    } catch {
+      setStatus("failed");
+    }
+  }
+  return (
+    <Group title="Export" sectionId="recording-video-export">
+      <div className="recording-export">
+        <p role="status">
+          {status
+            ? exportMessages[status]
+            : "Save the latest capture as an MP4."}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          aria-disabled={exporting || undefined}
+          onClick={() => void exportVideo()}
+        >
+          Export Last Capture as Video…
+        </Button>
+      </div>
+    </Group>
+  );
+}
+
 export function RecordingControls({
   state,
   bridge,
@@ -527,15 +570,7 @@ export function RecordingControls({
           save={save}
         />
       </Group>
-      <Group title="Export" sectionId="recording-video-export">
-        <p className="recording-note">
-          To save your latest capture as an MP4, choose{" "}
-          <strong>
-            {mac ? "Export Last Capture as Video…" : "Export Latest Video…"}
-          </strong>{" "}
-          from the Apparent menu.
-        </p>
-      </Group>
+      <VideoExport bridge={bridge} />
     </>
   );
 }

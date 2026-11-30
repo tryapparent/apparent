@@ -51,7 +51,15 @@ type RecordingValues = {
   playbackLevel: PreferenceValues["recording.playbackLevel"];
 };
 
+export type VideoExportOutcome =
+  | "saved"
+  | "cancelled"
+  | "no-capture"
+  | "busy"
+  | "failed";
+
 export interface RecordingBridge {
+  exportVideo(): Promise<VideoExportOutcome>;
   read(): Promise<RecordingState | undefined>;
   subscribe(listener: (state: RecordingState) => void): () => void;
   subscribeLevel(listener: (level: number) => void): () => void;

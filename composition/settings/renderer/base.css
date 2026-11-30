@@ -46,7 +46,6 @@
 }
 .settings-brand {
   padding: 0 20px 30px;
-  -webkit-app-region: drag;
 }
 .settings-brand img {
   display: block;

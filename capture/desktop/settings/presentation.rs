@@ -123,7 +123,7 @@ fn settings_assets() -> Result<(PathBuf, PathBuf), OnboardingAssetFailure> {
 pub(super) fn admits(pane: Pane, action: &Action) -> bool {
     matches!(action, Action::Navigate { .. } | Action::Close)
         || pane == Pane::Recording && (
-            matches!(action, Action::RecordingMeter { .. })
+            matches!(action, Action::RecordingMeter { .. } | Action::RecordingExportVideo { request: 1.. })
             || matches!(action, Action::RecordingPreference { key, value, .. } if super::recording_key(key, value)))
         || pane == Pane::Permissions && matches!(action, Action::PermissionAction { request, .. } if *request > 0)
         || pane == Pane::General && (

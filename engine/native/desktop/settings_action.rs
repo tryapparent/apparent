@@ -40,6 +40,7 @@ pub enum Action {
     LabsPreference { request: u32, enabled: Option<bool>, setting: Option<String>, wardrobe: Option<super::super::frog_wardrobe::Request> },
     RecordingPreference { request: u32, key: String, value: serde_json::Value },
     RecordingMeter { visible: bool },
+    RecordingExportVideo { request: u32 },
     PermissionAction { request: u32, intent: PermissionIntent },
     Set {
         key: String,

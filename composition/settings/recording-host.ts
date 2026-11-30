@@ -1,11 +1,17 @@
 import type {
   RecordingChange,
   RecordingState,
+  VideoExportOutcome,
 } from "../../record/settings/recording-contract";
 
 type ParentMessage =
   | { type: "recording-state"; state: RecordingState }
   | { type: "recording-result"; request: number; ok: boolean }
+  | {
+      type: "recording-export-result";
+      request: number;
+      outcome: VideoExportOutcome;
+    }
   | { type: "recording-level"; level: number };
 
 type Hooks = {
@@ -26,6 +32,10 @@ export class RecordingHost {
   private meterVisible = false;
   private next = 0;
   private pending?: { id: number; finish: (ok: boolean) => void };
+  private pendingExport?: {
+    id: number;
+    finish: (outcome: VideoExportOutcome) => void;
+  };
 
   constructor(private send: (action: object) => void) {}
 
@@ -42,6 +52,11 @@ export class RecordingHost {
     hooks.bind("save", (change, ...args) => {
       if (args.length) throw new Error("Invalid recording save");
       return this.save(change);
+    });
+    hooks.bind("export-video", (...args) => {
+      if (args.length || !this.state)
+        throw new Error("Video export unavailable");
+      return this.exportVideo();
     });
     hooks.bind("meter", (visible, ...args) => {
       if (args.length || typeof visible !== "boolean")
@@ -87,6 +102,23 @@ export class RecordingHost {
     });
   }
 
+  private exportVideo(): Promise<VideoExportOutcome> {
+    if (this.pendingExport) return Promise.resolve("busy");
+    const id = ++this.next;
+    return new Promise((resolve) => {
+      const finish = (outcome: VideoExportOutcome) => {
+        this.pendingExport = undefined;
+        resolve(outcome);
+      };
+      this.pendingExport = { id, finish };
+      try {
+        this.send({ action: "recording-export-video", request: id });
+      } catch {
+        finish("failed");
+      }
+    });
+  }
+
   receive(message: ParentMessage) {
     switch (message.type) {
       case "recording-state":
@@ -99,6 +131,10 @@ export class RecordingHost {
       case "recording-result":
         if (this.pending?.id === message.request)
           this.pending.finish(message.ok === true);
+        break;
+      case "recording-export-result":
+        if (this.pendingExport?.id === message.request)
+          this.pendingExport.finish(message.outcome);
         break;
       case "recording-level":
         this.window?.webContents.send(
@@ -114,6 +150,7 @@ export class RecordingHost {
     this.wantsMeter = false;
     this.meterVisible = false;
     this.pending?.finish(false);
+    this.pendingExport?.finish("cancelled");
   }
 }
 

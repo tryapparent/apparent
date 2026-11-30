@@ -72,14 +72,14 @@ function host(mode: string, capture = () => Promise.resolve({ isEmpty: () => fal
   return { window: window!, lines, exits, written, mounted, frameReady, expire, handlers, output };
 }
 
-test('every Linux Settings pane opens in a fixed-size managed dialog', () => {
+test('every Linux Settings pane opens in a resizable managed dialog', () => {
   for (const pane of ['general', 'recording', 'storage', 'permissions', 'agents', 'labs', 'about']) {
     const { window } = host(`--settings-storage --settings-${pane}`, undefined, 'linux');
-    assert.equal(window.options.type, 'dialog');
+    assert.deepEqual([window.options.type, window.options.titleBarStyle], ['dialog', 'hidden']);
     assert.equal(window.options.width, 740);
     assert.equal(window.options.height, 580);
     assert.equal(window.options.useContentSize, true);
-    assert.equal(window.options.resizable, false);
+    assert.equal(window.options.resizable ?? true, true);
     assert.equal(window.options.fullscreenable, false);
     assert.equal(window.options.alwaysOnTop, undefined, 'Settings stays an ordinary managed dialog');
   }
@@ -180,7 +180,7 @@ for (const mode of ['--settings-storage']) {
     assert.equal(window.options.height, 580);
     assert.equal(window.options.useContentSize, true);
     assert.equal(window.options.titleBarStyle, 'hiddenInset');
-    assert.equal(window.options.resizable, false);
+    assert.equal(window.options.resizable ?? true, true);
     assert.equal(window.options.maximizable, false);
     assert.equal(window.options.fullscreenable, false);
     assert.equal(window.options.acceptFirstMouse, true, 'Inactive pane clicks match the native helper');

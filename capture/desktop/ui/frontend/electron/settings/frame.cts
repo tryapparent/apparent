@@ -29,19 +29,6 @@ export function initialSettingsPane(args: string[]) {
   if (args.includes('--settings-storage')) return destinations.find(pane => args.includes(`--settings-${pane}`));
 }
 
-export function settingsWindowOptions(platform: string) {
-  return {
-    width: 740, height: 580, useContentSize: true,
-    resizable: false, maximizable: false, fullscreenable: false,
-    ...(platform === 'linux' ? {
-      // A normal XWayland window is tiled, even when given initial bounds.
-      type: 'dialog' as const,
-    } : {}),
-    ...(platform === 'darwin' ? {
-      titleBarStyle: 'hiddenInset' as const,
-      acceptFirstMouse: true,
-    } : {}),
-  };
-}
+export { bindSettingsWindow, settingsWindowGesturesEnabled, settingsWindowOptions, validateSettingsEvent } from "../../../../../../composition/settings/window/gestures.ts";
 
 export { SettingsHosts } from "../../../../../../composition/settings/hosts.ts";
