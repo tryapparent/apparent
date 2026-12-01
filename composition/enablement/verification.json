@@ -45,6 +45,26 @@
       ]
     },
     {
+      "id": "linux-updater-partial-response-diagnostics",
+      "description": "Check the diagnostics for a Linux release-list response that stalls after HTTP 200.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Run apparent update check on an installed Linux AppImage.",
+      "prerequisites": [
+        "A native Linux test build, curl and an isolated loopback fixture."
+      ],
+      "runner": {
+        "path": "engine/native/desktop/updates/transfer_tests.rs",
+        "instructions": "Run cargo test --locked --bin apparent partial_release_response_reports_timing_and_expected_bytes."
+      },
+      "expectedEvidence": [
+        "A partial HTTP 200 response produces curl exit 28, first-byte and total times, and bounded downloaded and declared byte counts.",
+        "The generated exception payload omits the response body."
+      ],
+      "limits": [
+        "The test serializes a local exception and sends no event. It does not reproduce the production network conditions."
+      ]
+    },
+    {
       "id": "agents-settings-video-proof",
       "description": "Verify the Agents pane after retirement of the video-proof preference.",
       "platforms": ["linux", "macos"],
