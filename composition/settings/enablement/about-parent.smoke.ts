@@ -204,6 +204,11 @@ test("installed About projects parent state and bounds actions", async () => {
           name: "Resume setup",
           exact: true,
         });
+        await expect(resume).toHaveCSS("-webkit-app-region", "no-drag");
+        await expect(page.locator(".settings-page-heading")).toHaveCSS(
+          "-webkit-app-region",
+          "drag",
+        );
         await resume.focus();
         await expect(resume).toBeFocused();
         if (process.env.APPARENT_SETTINGS_PROOF) {
