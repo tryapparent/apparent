@@ -58,6 +58,12 @@ device enumeration, speech preparation and volume effects. The Electron meter
 uses the existing Linux capture meter or the macOS helper’s existing AVFoundation
 meter. Neither publishes audio samples to the renderer.
 
+In **Recording → Export**, select **Export Last Capture as Video…** to run the
+same native export as the Apparent menu. Linux opens the desktop Save dialog.
+macOS writes to Movies/Apparent. Settings reports when a capture is needed,
+when export is in progress, and whether it saved, was cancelled, or needs a
+retry. The native worker resolves the latest completed capture when requested.
+
 ## Permissions
 
 `PermissionsSection` uses only the projected state and actions in

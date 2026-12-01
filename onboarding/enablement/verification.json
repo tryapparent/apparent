@@ -21,6 +21,27 @@
       ]
     },
     {
+      "id": "first-recording-draw-reminder",
+      "description": "Show the Shift-to-draw reminder once after setup while preserving the existing note hint.",
+      "platforms": ["linux-x11-xvfb", "macos"],
+      "userEntryPoint": "Complete setup and start a real screen recording using the recording shortcut.",
+      "prerequisites": [
+        "A built Desktop frontend and locked Electron runtime. Use Xvfb on Linux and an isolated desktop for native capture."
+      ],
+      "runner": {
+        "path": "composition/pill/enablement/draw-reminder.smoke.cts",
+        "instructions": "From the root run node --experimental-strip-types --test composition/pill/enablement/draw-reminder.smoke.cts in a display session, then cargo test --locked drawing_reminder_requires_finished_setup_and_is_claimed_once."
+      },
+      "expectedEvidence": [
+        "The drawing reminder fits below the pill in light and dark appearance at normal and narrow widths. The Finish control stays in place.",
+        "Pointer and keyboard dismissal work, focused reading pauses expiry, and subsequent view updates do not reopen the dismissed card.",
+        "A profile with completed setup claims the drawing reminder once. The note counter and unrelated preferences survive the transaction."
+      ],
+      "limits": [
+        "The renderer smoke uses a synthetic recording parent. Installed capture, focus, and visibility in recorded video require separate native verification."
+      ]
+    },
+    {
       "id": "desktop-frog-electron",
       "description": "Drive the production desktop frog renderer, preload and stdio peer under sandboxed Linux Electron.",
       "platforms": ["linux-x11-xvfb"],
@@ -107,7 +128,7 @@
       "id": "onboarding-practice-completion",
       "description": "Finish the onboarding practice recording and verify that the app saves the recording, copies its reference, and persists setup completion.",
       "platforms": ["linux-hyprland"],
-      "userEntryPoint": "Resume the practice lesson. Use the Record shortcut, click the pen in the coach once, draw on the practice Whiteboard, close it when done, then draw on the screen with Shift held. Click the stop square in the Finish coach, continue from the copied confirmation, and choose Finish setup.",
+      "userEntryPoint": "Resume the practice lesson. Use the Record shortcut shown below the heading, click the pen in the coach once, draw on the practice Whiteboard, close it when done, then draw on the screen with Shift held. Click the stop square in the Finish coach, continue from the copied confirmation, and choose Finish setup.",
       "prerequisites": [
         "A checksum-verified Linux AppImage, the qualified disposable Omarchy guest template, and a new private job directory.",
         "The pinned English Parakeet Q4 model and its adjacent .verified.json receipt. The runner seeds an empty private capture directory and enables the practice lesson for that profile."

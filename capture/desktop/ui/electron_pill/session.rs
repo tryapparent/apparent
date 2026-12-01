@@ -29,6 +29,7 @@ pub type Selection = (Option<PathBuf>, Option<PathBuf>);
 pub struct Session {
     completion_generations: std::collections::HashSet<u64>,
     t3_eligible: bool,
+    draw_tip: Option<(u64, Option<u32>)>,
     mailbox: Arc<(Mutex<Mailbox>, Condvar)>,
     activated: Arc<AtomicBool>,
     activation: Option<Instant>,
@@ -327,6 +328,7 @@ impl Session {
         let mut session = Self {
             completion_generations: Default::default(),
             t3_eligible: false,
+            draw_tip: None,
             mailbox,
             activated,
             activation: None,
@@ -542,26 +544,7 @@ impl Session {
         admitted
     }
 }
-impl Drop for Session {
-    fn drop(&mut self) {
-        self.alive.store(false, Ordering::Release);
-        let (lock, wake) = &*self.mailbox;
-        lock.lock().unwrap().closed = true;
-        wake.notify_one();
-        if let Some(mut child) = self.child.take() {
-            std::thread::spawn(move || {
-                for _ in 0..20 {
-                    if !matches!(child.try_wait(), Ok(None)) {
-                        return;
-                    }
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                let _ = child.kill();
-                let _ = child.wait();
-            });
-        }
-    }
-}
+include!("../../../../engine/native/desktop/pill/transport.rs");
 
 #[cfg(all(test, target_os = "linux"))]
 mod native_tests {
@@ -574,7 +557,7 @@ mod native_tests {
         let view = View {
             revision: 1,
             clock: "00:01".into(),
-            notice: None, note_tip: None,
+            notice: None, note_tip: None, draw_tip_ms: None,
             reduced_motion: true,
             transcript: None,
             input_waveform: None,

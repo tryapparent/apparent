@@ -8,6 +8,7 @@ export type PillView = {
   micWarning?: string | null;
   notice: string | null;
   noteTip?: string | null;
+  drawTipMs?: number | null;
   reducedMotion: boolean;
   draggable: boolean;
   inputWaveform: number[] | null;

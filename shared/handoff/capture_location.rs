@@ -270,3 +270,37 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[derive(Debug)]
+pub(crate) struct NoCaptures;
+
+impl std::fmt::Display for NoCaptures {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("No .apparent captures found")
+    }
+}
+
+impl std::error::Error for NoCaptures {}
+
+pub(super) fn newest_bundle(captures: &Path) -> Result<PathBuf> {
+    let history = match capture_history(captures) {
+        Err(error) if error.downcast_ref::<std::io::Error>()
+            .is_some_and(|cause| cause.kind() == std::io::ErrorKind::NotFound) =>
+        {
+            return Err(NoCaptures.into());
+        }
+        result => result?,
+    };
+    history.into_iter().next().ok_or_else(|| NoCaptures.into())
+}
+
+#[test]
+fn latest_reports_absent_capture_storage() {
+    let folder = tempfile::tempdir().unwrap();
+    assert!(newest_bundle(folder.path()).unwrap_err().is::<NoCaptures>());
+    assert!(
+        newest_bundle(&folder.path().join("missing"))
+            .unwrap_err()
+            .is::<NoCaptures>()
+    );
+}

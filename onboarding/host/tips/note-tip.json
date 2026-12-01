@@ -1,1 +1,6 @@
-{ "duration": 8000, "starts": [[1, false], [2, false], [3, true], [3, false]] }
+{
+  "duration": 8000,
+  "drawDuration": 12000,
+  "drawDue": [false, false, false, true, false, false, false, false],
+  "starts": [[1, false], [2, false], [3, true], [3, false]]
+}

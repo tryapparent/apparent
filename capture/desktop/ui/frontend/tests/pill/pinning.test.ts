@@ -66,7 +66,7 @@ function host(platform = 'linux', nativeWindowAccepted = true) {
   vm.runInNewContext(source, {
     require: (name: string) => name === 'electron' ? electron
       : name === './protocol.cjs' ? require('./protocol.cts')
-      : name === './geometry.cjs' ? require('./geometry.cts')
+      : name === './geometry.cjs' ? require('../../electron/pill/geometry.cjs')
       : name === './t3.cjs' ? {createController: () => ({view: () => null})}
       : name === './native/window.node' ? {preventActivation: (id: number) => {
         nativeAdmissions.push(id);

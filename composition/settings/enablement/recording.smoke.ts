@@ -38,7 +38,7 @@ test("staged Recording opens directly, receives native facts and saves only on i
     fixture.receive(action);
   });
   try {
-    const { page, setVariant } = await open();
+    const { page, setVariant, checkExportResponses } = await open();
     const proof = process.env.APPARENT_RECORDING_PROOF;
     if (proof) await mkdir(proof, { recursive: true });
     async function screenshot(name: string) {
@@ -99,35 +99,47 @@ test("staged Recording opens directly, receives native facts and saves only on i
       assert.equal(actions.some((action) => action.key === change.key), false);
     }
     const exportSection = page.getByRole("region", { name: "Export", exact: true });
-    const exportGuide = exportSection.getByText(
-      "To save your latest capture as an MP4, choose Export Latest Video… from the Apparent menu.",
-      { exact: true },
-    );
+    const exportButton = exportSection.getByRole("button", {
+      name: "Export Last Capture as Video…",
+    });
+    const exportStatus = exportSection.getByRole("status");
+    const exportRequests = () =>
+      actions.filter((action) => action.action === "recording-export-video");
+    assert.equal(exportRequests().length, 0);
     const wordmark = page.getByRole("img", { name: "Apparent", exact: true });
-    for (const width of [720, 640]) {
+    for (const width of [740, 720, 640, 320]) {
       for (const colorScheme of ["light", "dark"] as const) {
         await setVariant(width, colorScheme);
-        const expectedLeft =
-          width === 720 ? 24 : process.platform === "darwin" ? 88 : 16;
-        assert.equal((await wordmark.boundingBox())?.x, expectedLeft);
-        await input.focus();
-        await expect(input).toBeFocused();
+        if (width !== 320) {
+          const expectedLeft =
+            width > 700 ? 24 : process.platform === "darwin" ? 88 : 16;
+          assert.equal((await wordmark.boundingBox())?.x, expectedLeft);
+        }
         assert.equal(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
           ),
           true,
         );
-        await screenshot(`recording-${width}-${colorScheme}`);
-        await contextSection.scrollIntoViewIfNeeded();
-        await expect(access).toBeInViewport({ ratio: 1 });
-        await screenshot(`agent-context-${width}-${colorScheme}`);
-        await exportGuide.scrollIntoViewIfNeeded();
-        await expect(exportGuide).toBeInViewport({ ratio: 1 });
-        await expect(exportSection.getByRole("switch")).toHaveCount(0);
+        if (width !== 320) {
+          await input.focus();
+          await expect(input).toBeFocused();
+          await screenshot(`recording-${width}-${colorScheme}`);
+          await contextSection.scrollIntoViewIfNeeded();
+          await expect(access).toBeInViewport({ ratio: 1 });
+          await screenshot(`agent-context-${width}-${colorScheme}`);
+        }
+        await exportSection.getByRole("heading").focus();
+        await page.keyboard.press("Tab");
+        await expect(exportButton).toBeFocused();
+        await expect(exportButton).toBeInViewport({ ratio: 1 });
+        await expect(exportStatus).toHaveText("Save the latest capture as an MP4.");
+        await expect(exportStatus).toBeInViewport({ ratio: 1 });
         await screenshot(`video-export-${width}-${colorScheme}`);
       }
     }
+    await checkExportResponses(exportRequests, screenshot);
+    await setVariant(640, "dark");
     await access.press("Enter");
     await expect(page.getByText("Desktop accessibility is on.")).toBeVisible();
     await expect(context).toBeFocused();
@@ -229,9 +241,14 @@ test("staged Recording opens directly, receives native facts and saves only on i
       }),
       true,
     );
+    await assert.rejects(
+      page.evaluate(() => Reflect.get(window, "apparentRecording").exportVideo()),
+      /Unavailable/,
+    );
+    assert.equal(exportRequests().length, 4);
     await navigate("Recording");
     assert.equal(page.url(), startUrl);
-    await expect(exportGuide).toBeVisible();
+    await expect(exportButton).toBeVisible();
 
     for (const width of [740, 640])
       for (const theme of ["light", "dark"] as const) {

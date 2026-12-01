@@ -52,7 +52,7 @@ await writeFile(new URL('package.json',completion),JSON.stringify({type:'module'
 // CommonJS is required by Electron's sandboxed preload; generated files stay out of Git.
 for (const name of ['main','preload','protocol','geometry','diagnostics']) {
  const input=new URL(`../electron/pill/${name}.cts`,import.meta.url);
- const source=await readFile(input,'utf8');
+ const source=await readFile(input,'utf8')+(name==='geometry'?await readFile(new URL('../../../../../composition/pill/electron/geometry.cts',import.meta.url),'utf8'):'');
  const output=ts.transpileModule(source,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}});
  await writeFile(new URL(`../electron/pill/${name}.cjs`,import.meta.url),output.outputText);
 }

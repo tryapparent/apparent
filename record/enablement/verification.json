@@ -1,6 +1,26 @@
 {
   "scenarios": [
     {
+      "id": "capture-empty-frame-diagnostics",
+      "description": "Verify the bounded diagnostics for a capture that ends with zero safe frames.",
+      "platforms": ["linux", "macos"],
+      "userEntryPoint": "Finish a screen capture that has produced no safe frames, with error reporting enabled.",
+      "prerequisites": [
+        "A native test build, a private temporary directory, and loopback HTTP. The tests use synthetic input."
+      ],
+      "runner": {
+        "path": "engine/diagnostics/reporting/sampling.rs",
+        "instructions": "Run cargo test --locked --bin apparent empty_screen_stop and cargo test --locked --bin apparent finalization_report_identifies_real_empty_frame_failure."
+      },
+      "expectedEvidence": [
+        "The sampler reports a missing worker, panic, or normal return when no safe frame or rejection was recorded.",
+        "The finalization reporter sends the typed outcome through the consent-gated loopback transport. A recorded rejection takes precedence. The payload omits media, paths, and error text from the fixture."
+      ],
+      "limits": [
+        "The fixtures exercise native stop, finalization and local HTTP transport. They simulate the screen sampler and send no events to PostHog."
+      ]
+    },
+    {
       "id": "capture-start-permission-receipt",
       "description": "Check the permission refusal returned by same-user GUI capture control.",
       "platforms": ["macos"],
@@ -23,7 +43,7 @@
       "id": "recording-settings-platform-controls",
       "description": "Verify the Recording pane and confirm that playback volume controls are available only on macOS.",
       "platforms": ["linux", "macos"],
-      "userEntryPoint": "Open Settings and select Recording.",
+      "userEntryPoint": "Open Settings, select Recording, and choose Export Last Capture as Video… in Export.",
       "prerequisites": [
         "The built Settings renderer, locked frontend dependencies and Electron. On Linux with no display, use Xvfb."
       ],
@@ -32,11 +52,30 @@
         "instructions": "From the repository root with the locked Desktop frontend dependencies installed, run node --experimental-strip-types record/enablement/ci/settings/verify.ts. Prefix with xvfb-run -a on Linux. Set APPARENT_RECORDING_PROOF to save screenshots."
       },
       "expectedEvidence": [
-        "Linux shows Notes and Export without the Other-app volume group and rejects playback preference requests from the renderer. The Export instructions show Export Latest Video… at 720 and 640 pixels in both themes.",
+        "Linux shows Notes and Export without the Other-app volume group and rejects playback preference requests from the renderer. The Export button is keyboard accessible at default and compact sizes in both themes. It admits one request at a time and shows the native result for no capture, failure, cancellation, and success.",
         "The macOS fixture shows a playback switch and slider. At 720 and 640 pixels in both themes, the pane remains keyboard accessible."
       ],
       "limits": [
-        "The Electron parent uses synthetic platform and recording facts. Native volume effects and installer behavior require their owning checks."
+        "The Electron parent uses synthetic platform, recording and export results. On an isolated installed candidate, resize Settings and try Export before and after importing a synthetic capture. Verify the Save dialog on Linux and Movies/Apparent on macOS. Decode the resulting MP4."
+      ]
+    },
+    {
+      "id": "settings-hyprland-window-gestures",
+      "description": "Verify direct Settings move and resize on Hyprland under XWayland.",
+      "platforms": ["linux-hyprland"],
+      "userEntryPoint": "Open Settings, drag the title strip or page heading, then drag a window edge or corner.",
+      "prerequisites": [
+        "The installed Settings candidate in a disposable Omarchy guest with the runner's mouse input profile."
+      ],
+      "runner": {
+        "path": "capture/desktop/docs/native-testing.md",
+        "instructions": "Use the isolated guest runner and QMP mouse profile. Read the Settings client's bounds from hyprctl clients before and after each direct drag. Verify that controls still receive clicks and keyboard focus after resizing."
+      },
+      "expectedEvidence": [
+        "Dragging the heading moves the window without changing its size. Dragging the bottom-right or top-left corner changes its size while preserving the opposite corner. Further pointer motion after release leaves the window bounds stable."
+      ],
+      "limits": [
+        "The About window smoke suite exercises the bounds adapter with scripted pointer positions. Physical pointer and compositor behavior require the isolated native check."
       ]
     },
     {
