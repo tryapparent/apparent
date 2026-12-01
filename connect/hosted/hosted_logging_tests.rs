@@ -131,7 +131,7 @@ fn hosted_inspect_and_zoom_shared_destinations_explain_private_retry() {
     std::fs::set_permissions(&shared, std::fs::Permissions::from_mode(0o770)).unwrap();
 
     let id = "0123456789abcdef0123456789abcdef";
-    for args in [&["inspect", id][..], &["zoom", id, "--at", "0:01"][..]] {
+    for args in [&["inspect", id, "--out", "unsafe.apparent"][..], &["zoom", id, "--at", "0:01"][..]] {
         let output = super::hosted_tests::inspect_subprocess(&root.join("config.json"), &shared, args);
         assert!(!output.status.success());
         let stderr = String::from_utf8_lossy(&output.stderr);
@@ -140,7 +140,6 @@ fn hosted_inspect_and_zoom_shared_destinations_explain_private_retry() {
             "Connect download destination directory",
             "Unsafe shared or unowned directory tree",
             "group or other users have write permission",
-            "Inspect defaults to the current working directory",
             "Retry from a private directory",
             "apparent inspect CAPTURE_ID --out /private/recording.apparent",
         ] {

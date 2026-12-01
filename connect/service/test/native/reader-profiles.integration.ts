@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import {
+  chmod,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
@@ -271,6 +273,9 @@ test("one agent reads encrypted uploads from two Connect accounts", {
   const ambiguous = await run(agent, ["connect", "list", "--json"]);
   assert.notEqual(ambiguous.code, 0);
   assert.match(ambiguous.stderr, /choose --reader/);
+  const shared = join(root, "shared");
+  await mkdir(shared);
+  await chmod(shared, 0o770);
   for (const capture of captures) {
     const wrong = capture.name === "first" ? "second" : "first";
     const out = join(agent.cwd, `${capture.name}.apparent`);
@@ -295,9 +300,25 @@ test("one agent reads encrypted uploads from two Connect accounts", {
       capture.video,
     );
     const inspected = JSON.parse(
-      await success(agent, ["inspect", capture.id, "--json"]),
+      await success({ ...agent, cwd: shared }, [
+        "inspect",
+        capture.id,
+        "--json",
+      ]),
     );
     assert.equal(inspected.transcript.text, capture.transcript);
+    const saved = join(
+      agent.cwd,
+      "hosted",
+      "inspections",
+      `${capture.id}.apparent`,
+    );
+    assert.equal(
+      await readFile(join(saved, "recording.mov"), "utf8"),
+      capture.video,
+    );
+    assert.equal((await stat(saved)).mode & 0o777, 0o700);
+    assert.deepEqual(await readdir(shared), []);
   }
   await success(agent, ["connect", "logout", "--reader", "first"]);
   const after = JSON.parse(await success(agent, ["connect", "readers"]));

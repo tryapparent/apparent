@@ -324,7 +324,7 @@ pub fn fetch(args: FetchArgs) -> Result<()> {
 
 #[derive(clap::Args)]
 pub(crate) struct ReadSource {
-    #[arg(default_value = "latest", help = "Connect ID (fetches to ./<id>.apparent, waits 120s), local bundle, or latest")]
+    #[arg(default_value = "latest", help = "Connect ID (waits up to 120s), local bundle, or latest")]
     pub bundle: PathBuf,
     #[arg(long, help = "Use a specific Connect read profile for a capture ID")]
     pub reader: Option<String>,

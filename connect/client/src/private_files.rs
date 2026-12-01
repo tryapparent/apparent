@@ -181,21 +181,10 @@ pub(super) fn no_allow_acl(path: &Path) -> Result<()> {
 }
 pub(super) fn private_dir(path: &Path) -> Result<()> {
     no_symlinks(path)?;
-    if !path.exists() {
-        if let Some(parent) = path.parent() {
-            create_trusted_parents(parent)?;
-        }
-        match fs::DirBuilder::new().mode(0o700).create(path) {
-            Ok(()) => (),
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => (),
-            Err(e) => return Err(e.into()),
-        }
-    }
-    trusted_directory_tree(path, false)?;
+    create_trusted_parents(path)?;
     let meta = fs::symlink_metadata(path)?;
     ensure!(
         meta.is_dir()
-            && !meta.file_type().is_symlink()
             && meta.uid() == unsafe { libc::geteuid() }
             && meta.mode() & 0o077 == 0,
         "Hosted state directory must be owned and mode 0700"
@@ -318,6 +307,18 @@ impl Scratch {
 impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+impl Client {
+    pub fn inspect_destination(&self, id: &str) -> Result<PathBuf> {
+        ensure!(valid_id(id), "Invalid capture ID");
+        let mut parent = std::env::current_dir()?;
+        if trusted_directory_tree(&parent, true).is_err() {
+            parent = self.state.join("inspections");
+            private_dir(&parent)?;
+        }
+        Ok(parent.join(format!("{id}.apparent")))
     }
 }
 
