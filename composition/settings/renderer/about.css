@@ -23,6 +23,9 @@
 .settings-about-heading-actions {
   margin-inline-start: auto;
 }
+.settings-about-heading-actions button {
+  -webkit-app-region: no-drag;
+}
 .settings-update-flow {
   display: flex;
   align-items: center;
