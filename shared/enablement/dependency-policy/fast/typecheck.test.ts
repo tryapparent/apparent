@@ -10,6 +10,37 @@ import { typechecks } from "./typecheck.ts";
 import { selectProjects } from "./projects.ts";
 import { Snapshot } from "../snapshot.ts";
 import { fixture } from "../test/fixture.ts";
+import { onlyDesktopVersionChanged } from "./run.ts";
+
+test("only synchronized root version metadata omits the staged TypeScript lane", (t) => {
+  const f = fixture(t);
+  const manifest = '[package]\nname = "apparent"\nversion = "1.2.3"\n';
+  const lock = '[[package]]\nname = "apparent"\nversion = "1.2.3"\n';
+  f.put("Cargo.toml", manifest);
+  f.put("Cargo.lock", lock);
+  f.stage();
+  f.commit();
+  const head = f.git("rev-parse", "HEAD").trim();
+  const matches = () => {
+    f.stage();
+    const tree = f.git("write-tree").trim();
+    const changed = f.git("diff", "--name-only", head, tree).trim().split("\n");
+    return onlyDesktopVersionChanged(f.dir, head, tree, changed);
+  };
+  f.put("Cargo.toml", manifest.replace("1.2.3", "1.2.4"));
+  assert.equal(matches(), false);
+  f.put("Cargo.lock", lock.replace("1.2.3", "1.2.5"));
+  assert.equal(matches(), false);
+  f.put(
+    "Cargo.lock",
+    lock.replace("1.2.3", "1.2.4") + 'source = "different"\n',
+  );
+  assert.equal(matches(), false);
+  f.put("Cargo.lock", lock.replace("1.2.3", "1.2.4"));
+  assert.equal(matches(), true);
+  f.put("record/enablement/ci/check.ts", "export const ready = false;\n");
+  assert.equal(matches(), false);
+});
 
 function lockedCompiler(dir: string) {
   const packageDir = fileURLToPath(

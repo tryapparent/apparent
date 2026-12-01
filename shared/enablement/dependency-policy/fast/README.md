@@ -34,6 +34,11 @@ dependencies. A missing cache is a setup error. A compiler error such as
 TS2688 after setup must be fixed in the staged project's configuration or
 locked dependencies. The guard tools' Node types are isolated from compilation.
 
+A synchronized root Desktop version change in only `Cargo.toml` and
+`Cargo.lock` needs the shared admission tools once per checkout. It runs the
+staged guards without provisioning project TypeScript dependencies. Any
+additional staged change uses the ordinary affected checks.
+
 `<owner>/enablement/ci/fast.json` still declares focused owner tests and the
 Record typed promise-lint contract. Those tests use staged files and must stay
 cheap, offline and service-free. The two legacy capture projects continue to
