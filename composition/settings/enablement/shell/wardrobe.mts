@@ -15,6 +15,29 @@ type Context = ReturnType<Browser["contexts"]>[number];
 type Page = ReturnType<Context["pages"]>[number];
 type Session = Awaited<ReturnType<Context["newCDPSession"]>>;
 
+export async function checkWardrobeSetup(
+  page: Page,
+  adopt: () => Promise<void>,
+) {
+  const desktopFrog = page.getByRole("region", { name: "Desktop frog" });
+  const wardrobe = desktopFrog.getByRole("region", { name: "Frog wardrobe" });
+  await expect(
+    wardrobe.getByText("Turn on Desktop frog to use the wardrobe."),
+  ).toBeVisible();
+  await desktopFrog
+    .getByRole("switch", { name: "Desktop frog" })
+    .press("Space");
+  await expect(
+    wardrobe.getByText(
+      "Finish setup in the welcome tour to unlock the wardrobe.",
+    ),
+  ).toBeVisible();
+  await adopt();
+  await expect(
+    wardrobe.getByRole("switch", { name: "Frog wardrobe" }),
+  ).toBeVisible();
+}
+
 export async function checkWardrobe(
   page: Page,
   session: Session,

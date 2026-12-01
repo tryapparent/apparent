@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkCompactFocus } from "./compact-focus.mts";
-import { checkWardrobe } from "./wardrobe.mts";
+import { checkWardrobe, checkWardrobeSetup } from "./wardrobe.mts";
 
 const frontend = fileURLToPath(
   new URL("../../../../capture/desktop/ui/frontend/", import.meta.url),
@@ -79,6 +79,8 @@ test("Settings changes adopted panes in one live document and enforces the curre
   const actions: Record<string, unknown>[] = [];
   let holdLabs = false,
     heldLabs: Record<string, unknown> | undefined;
+  let desktopFrogSaved = false;
+  let adoptedFrog = false;
   let wardrobeSupported = true;
   let wardrobeEnabled = false;
   let lilyPadEquipped = false;
@@ -100,6 +102,8 @@ test("Settings changes adopted panes in one live document and enforces the curre
         });
     }
     if (action.action === "labs-preference") {
+      if (action.setting === "desktopFrog")
+        desktopFrogSaved = action.enabled === true;
       const wardrobeWrite =
         action.setting === "frogWardrobe" || action.wardrobe;
       if (wardrobeWrite && !wardrobeSupported) {
@@ -127,22 +131,23 @@ test("Settings changes adopted panes in one live document and enforces the curre
             autoPasteSupported: process.platform === "linux",
             wisprSaved: false,
             wisprSupported: process.platform === "darwin",
-            desktopFrogSaved: true,
-            frogWardrobe: wardrobeSupported
-              ? {
-                  enabled: wardrobeEnabled,
-                  count: 30,
-                  items: [
-                    { id: "sunglasses", threshold: 10, action: "equip" },
-                    {
-                      id: "lily-pad",
-                      threshold: 30,
-                      action: lilyPadEquipped ? "remove" : "equip",
-                    },
-                    { id: "unicorn-horn", threshold: 60, action: "" },
-                  ],
-                }
-              : null,
+            desktopFrogSaved,
+            frogWardrobe:
+              wardrobeSupported && desktopFrogSaved && adoptedFrog
+                ? {
+                    enabled: wardrobeEnabled,
+                    count: 30,
+                    items: [
+                      { id: "sunglasses", threshold: 10, action: "equip" },
+                      {
+                        id: "lily-pad",
+                        threshold: 30,
+                        action: lilyPadEquipped ? "remove" : "equip",
+                      },
+                      { id: "unicorn-horn", threshold: 60, action: "" },
+                    ],
+                  }
+                : null,
           },
         });
     }
@@ -323,6 +328,11 @@ test("Settings changes adopted panes in one live document and enforces the curre
       "same document",
     );
     assert.equal(loads, 0, "navigation never reloads Chromium");
+    await checkWardrobeSetup(page, async () => {
+      adoptedFrog = true;
+      await openPane("General");
+      await openPane("Labs");
+    });
     await checkWardrobe(page, session, actions, () => {
       wardrobeSupported = false;
     });
