@@ -103,6 +103,58 @@ export function lintConfigs(projects: Project[]): string[] {
     .map(({ root }) => root + "/tsconfig.json");
 }
 
+export function onlyDesktopVersionChanged(
+  cwd: string,
+  head: string | undefined,
+  tree: string,
+  changed: string[],
+): boolean {
+  if (
+    !head ||
+    changed.length !== 2 ||
+    !changed.includes("Cargo.toml") ||
+    !changed.includes("Cargo.lock")
+  )
+    return false;
+
+  const versionChange = (file: string, versionLine: RegExp) => {
+    const before = git(["show", `${head}:${file}`], cwd);
+    const after = git(["show", `${tree}:${file}`], cwd);
+    const oldVersion = before.match(versionLine)?.[2];
+    const newVersion = after.match(versionLine)?.[2];
+    if (!oldVersion || !newVersion || oldVersion === newVersion)
+      return undefined;
+    if (
+      before.replace(
+        versionLine,
+        (_line, prefix, _version, suffix) => prefix + newVersion + suffix,
+      ) !== after
+    )
+      return undefined;
+    return [oldVersion, newVersion].join(" ");
+  };
+  const modes = (ref: string) =>
+    git(["ls-tree", ref, "--", "Cargo.toml", "Cargo.lock"], cwd)
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split(" ", 1)[0]);
+  if (![head, tree].every((ref) => modes(ref).join(" ") === "100644 100644"))
+    return false;
+
+  const manifest = versionChange(
+    "Cargo.toml",
+    /^(\[package\]\nname = "apparent"\nversion = ")(\d+\.\d+\.\d+)("\n)/,
+  );
+  return (
+    manifest !== undefined &&
+    manifest ===
+      versionChange(
+        "Cargo.lock",
+        /^(\[\[package\]\]\nname = "apparent"\nversion = ")(\d+\.\d+\.\d+)("\n)/m,
+      )
+  );
+}
+
 export async function fastChecks(
   cwd: string,
   head: string | undefined,
@@ -118,6 +170,10 @@ export async function fastChecks(
   )
     .split("\0")
     .filter(Boolean);
+  if (onlyDesktopVersionChanged(cwd, head, tree, changed)) {
+    console.error("Fast checks: synchronized Desktop version metadata only");
+    return;
+  }
   const projects = plan(snapshot, changed);
   const linted = lintConfigs(projects);
   await typechecks(

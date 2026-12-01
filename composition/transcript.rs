@@ -125,7 +125,7 @@ impl StyleExamples {
 pub(super) struct InspectArgs {
     #[command(flatten)]
     source: crate::connect::hosted::ReadSource,
-    #[arg(long, conflicts_with = "style_examples", help = "Download a Connect ID to a new .apparent directory under an existing private parent")]
+    #[arg(long, conflicts_with = "style_examples", help = "Save a Connect ID to a new .apparent directory. Defaults to the working directory when safe, otherwise to private Connect storage")]
     out: Option<std::path::PathBuf>,
     #[arg(long, help = "Emit apparent.json or, with --marks, emit marks as JSON")]
     json: bool,
@@ -160,6 +160,11 @@ pub(super) fn inspect(args: InspectArgs) -> Result<()> {
         examples.print();
         return Ok(());
     }
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    let out = match (out, hosted::inspect_capture_id(&bundle)) {
+        (None, Some(id)) => Some(hosted::client().inspect_destination(id)?),
+        (out, _) => out,
+    };
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     let bundle = hosted::inspect_source(&bundle, reader.as_deref(), out.as_deref())?;
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]

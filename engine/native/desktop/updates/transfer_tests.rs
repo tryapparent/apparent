@@ -2,6 +2,36 @@ use super::*;
 use std::io::{Read, Write};
 
 #[test]
+fn partial_release_response_reports_timing_and_expected_bytes() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        stream.read(&mut [0; 4096]).unwrap();
+        stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 8192\r\n\r\nprivate-body").unwrap();
+        assert_eq!(stream.read(&mut [0; 1]).unwrap(), 0);
+    });
+    let output = Command::new("curl").args([
+        "--silent", "--show-error", "--fail-with-body", "--noproxy", "*",
+        "--max-time", "2", "--write-out", CURL_HTTP_STATUS, "--url", &url,
+    ]).output().unwrap();
+    server.join().unwrap();
+    let error = updates::failure(Stage::ReleaseListFetch, download_output(output).unwrap_err());
+    let payload = crate::capture::desktop::workflow::error_reporting::update_payload_for_test(
+        &error, updates::Trigger::Automatic,
+    );
+    assert_eq!(payload["properties"]["diagnostics_schema_version"], 7);
+    let data = &payload["properties"]["updater"];
+    assert_eq!(data["exit_code"], 28);
+    assert_eq!(data["http_status"], 200);
+    assert_eq!(data["expected_bytes"], 8192);
+    assert_eq!(data["downloaded_bytes"], 12);
+    assert!(data["first_byte_ms"].as_u64().unwrap() < data["transfer_ms"].as_u64().unwrap());
+    assert!(!payload.to_string().contains("private-body"));
+}
+
+#[test]
 fn only_the_documented_public_history_cap_is_classified() {
     use std::os::unix::process::ExitStatusExt;
     for (code, body, expected) in [

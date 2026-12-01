@@ -22,7 +22,7 @@
     },
     {
       "id": "inspect-connect-directory-diagnostics",
-      "description": "Inspect a Connect capture from a shared working directory using a private output path and verify atomic bundle publication.",
+      "description": "Inspect a Connect capture from a shared working directory and verify private output and atomic publication.",
       "platforms": ["linux", "macos"],
       "userEntryPoint": "Run apparent inspect <capture-id> from a directory that fails a Connect trust check.",
       "prerequisites": [
@@ -33,10 +33,10 @@
         "instructions": "Run cargo test --locked --bin apparent hosted_inspect_. Set APPARENT_TEST_INSPECT_BINARY to an absolute candidate CLI path to exercise a built or packaged executable."
       },
       "expectedEvidence": [
-        "The first error line names the unsafe download destination and permission failure, identifies the current working directory as the default, and shows a private --out example.",
+        "An explicit unsafe destination reports the permission failure and shows a private --out example.",
         "An unsafe reader directory identifies local Connect reader storage and the permission failure.",
         "Both failures omit absolute paths and leave no downloaded capture or staging directory.",
-        "From a shared directory, inspect with an explicit private --out and --marks prints the verified bundle's marks. Unsafe, existing and invalid destinations fail before any request.",
+        "From a shared directory, inspect defaults to private Connect inspection storage and leaves the worktree empty. Explicit private --out and --marks prints the verified bundle's marks. Unsafe, existing and invalid destinations fail before any request.",
         "A local mark inspection during a separate fetch cannot read the unpublished output. It succeeds after the fetch publishes the complete bundle."
       ],
       "limits": [

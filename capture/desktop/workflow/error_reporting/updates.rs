@@ -140,10 +140,13 @@ impl fmt::Display for CommandFailure {
 impl Error for CommandFailure {
     fn source(&self) -> Option<&(dyn Error + 'static)> { Some(self.source.as_ref()) }
 }
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize)]
 pub(crate) struct Http {
     pub transfer_ms: Option<u32>,
+    pub first_byte_ms: Option<u32>,
     pub downloaded_bytes: Option<u32>,
+    pub expected_bytes: Option<u32>,
+    #[serde(rename = "http_status")]
     pub status: Option<u16>,
     pub rate_limit_remaining: Option<u32>,
     pub rate_limit_limit: Option<u32>,
@@ -231,16 +234,11 @@ pub(super) struct Diagnostics {
     attempt: Attempt,
     target: Option<Target>,
     release_discovery: Option<ReleaseDiscovery>,
-    transfer_ms: Option<u32>,
-    downloaded_bytes: Option<u32>,
+    #[serde(flatten)]
+    http: Http,
     process: Option<Process>,
     exit_code: Option<i32>,
     signal: Option<i32>,
-    http_status: Option<u16>,
-    rate_limit_remaining: Option<u32>,
-    rate_limit_limit: Option<u32>,
-    rate_limit_reset_after_seconds: Option<u32>,
-    retry_after_seconds: Option<u32>,
     io_kind: Option<&'static str>,
     os_error_code: Option<i32>,
     json_error_kind: Option<&'static str>,
@@ -254,7 +252,7 @@ struct Frame { stage: Stage, file: Option<String>, line: u32 }
 impl Diagnostics {
     pub(super) fn from_error(error: &anyhow::Error, trigger: Trigger) -> Self {
         let mut value = Self {trigger, stages: vec![], attempt: Attempt::default(), target: None, release_discovery: None, process: None,
-            exit_code: None, signal: None, transfer_ms: None, downloaded_bytes: None, http_status: None, rate_limit_remaining: None, rate_limit_limit: None, rate_limit_reset_after_seconds: None, retry_after_seconds: None, io_kind: None, os_error_code: None,
+            exit_code: None, signal: None, http: Http::default(), io_kind: None, os_error_code: None,
             json_error_kind: None, sparkle_domain: None, sparkle_code: None, sparkle_cause: None};
         for cause in error.chain().take(64) {
             if let Some(boundary) = cause.downcast_ref::<Boundary>() {
@@ -268,13 +266,7 @@ impl Diagnostics {
                 value.process = Some(failure.process);
                 value.exit_code = failure.exit_code;
                 value.signal = failure.signal;
-                value.http_status = failure.http.status;
-                value.transfer_ms = failure.http.transfer_ms;
-                value.downloaded_bytes = failure.http.downloaded_bytes;
-                value.rate_limit_remaining = failure.http.rate_limit_remaining;
-                value.rate_limit_limit = failure.http.rate_limit_limit;
-                value.rate_limit_reset_after_seconds = failure.http.rate_limit_reset_after_seconds;
-                value.retry_after_seconds = failure.http.retry_after_seconds;
+                value.http = failure.http.clone();
             }
             if let Some(error) = cause.downcast_ref::<std::io::Error>() {
                 use std::io::ErrorKind;
@@ -306,9 +298,9 @@ impl Diagnostics {
     pub(super) fn fingerprint(&self) -> String {
         let stage = self.stages.last().map(|frame| format!("{:?}:{}:{}", frame.stage, frame.file.as_deref().unwrap_or("external"), frame.line))
             .unwrap_or_else(|| "unclassified".into());
-        format!("desktop:update:{stage}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{}", self.process, self.exit_code, self.http_status,
+        format!("desktop:update:{stage}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{:?}:{}", self.process, self.exit_code, self.http.status,
             self.sparkle_domain.map(|domain| (domain, self.sparkle_code)), self.io_kind, self.os_error_code, self.json_error_kind,
-            self.rate_limit_remaining == Some(0))
+            self.http.rate_limit_remaining == Some(0))
     }
     pub(super) fn exception_type(&self) -> String {
         self.stages.last().map(|frame| format!("update_{}_failed", stage_code(frame.stage)))
@@ -317,10 +309,10 @@ impl Diagnostics {
     pub(super) fn summary(&self) -> String {
         let mut parts = vec![self.stages.last().map(|frame| format!("Update failed at {}", stage_code(frame.stage)))
             .unwrap_or_else(|| "Update failed".into())];
-        if let Some(code) = self.http_status { parts.push(format!("HTTP {code}")); }
+        if let Some(code) = self.http.status { parts.push(format!("HTTP {code}")); }
         if let Some(process) = self.process { parts.push(format!("{process:?} exit {:?}, signal {:?}", self.exit_code, self.signal)); }
-        if let Some(remaining) = self.rate_limit_remaining { parts.push(format!("rate limit remaining {remaining}")); }
-        if let Some(seconds) = self.retry_after_seconds { parts.push(format!("retry after {seconds}s")); }
+        if let Some(remaining) = self.http.rate_limit_remaining { parts.push(format!("rate limit remaining {remaining}")); }
+        if let Some(seconds) = self.http.retry_after_seconds { parts.push(format!("retry after {seconds}s")); }
         if let Some(kind) = self.io_kind { parts.push(format!("I/O {kind}, OS code {:?}", self.os_error_code)); }
         if let Some(kind) = self.json_error_kind { parts.push(format!("JSON {kind}")); }
         if let Some(domain) = self.sparkle_domain { parts.push(format!("native {domain}, code {:?}", self.sparkle_code)); }

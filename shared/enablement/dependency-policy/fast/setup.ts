@@ -1,5 +1,5 @@
 import { Snapshot, git } from "../snapshot.ts";
-import { lintConfigs, plan } from "./run.ts";
+import { lintConfigs, onlyDesktopVersionChanged, plan } from "./run.ts";
 import { typechecks } from "./typecheck.ts";
 
 const args = process.argv.slice(2);
@@ -19,6 +19,13 @@ const changed = git(
 )
   .split("\0")
   .filter(Boolean);
+if (
+  !args.includes("--all") &&
+  onlyDesktopVersionChanged(cwd, head, tree, changed)
+) {
+  console.log("Fast checks: synchronized Desktop version metadata only");
+  process.exit(0);
+}
 const staged = new Snapshot(cwd, tree);
 await typechecks(
   {
