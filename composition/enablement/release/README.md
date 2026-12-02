@@ -29,6 +29,8 @@ For a publication-only retry, dispatch in the original channel with `candidate_r
 
 Linux Stable discovers non-prerelease semver tags. Older Linux-only Main releases retain their existing assets. Public's existing newest-asset download selector still includes previews: this change does not claim stable-only website distribution, change its UI, or migrate installed Mac preview identity. Feed and tap updates occur after GitHub visibility and have separate retry/failure boundaries; no cross-service atomicity is claimed.
 
+The hosted Linux dependency installer retries the install once when APT reports only connection failures or HTTP 503 responses for recognized Ubuntu package archives. Package-only HTTP 404 failures still refresh the indexes before one retry. The TypeScript host owns subprocess stderr, exit status, and retry execution. Signature failures, hash mismatches, and mixed diagnostics stop the job.
+
 Run `node --experimental-strip-types --test composition/enablement/release/*.test.ts composition/enablement/release/test/*.test.ts`. Tests exercise actual ZIP restore commands with authenticated-response fixtures, producer/job/attempt trust, final byte corruption, incomplete pairs and immutable release asset rules. They do not prove hosted signing, installation, publication permissions or live update behavior. Activation and native hosted proof remain release-owner actions.
 
 The existing manual Mac preview workflow remains a recovery path. The frozen packaging donors remain authoritative for their existing adapters and platform consumers.
