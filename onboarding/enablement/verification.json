@@ -1,6 +1,26 @@
 {
   "scenarios": [
     {
+      "id": "onboarding-package-version",
+      "description": "Catch an Onboarding package version collision in the pull request check.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Open the Onboarding policy job on a pull request that changes the package.",
+      "prerequisites": [
+        "Node 22.18 or later. The hosted check reads release and tag metadata from the canonical repository."
+      ],
+      "runner": {
+        "path": "onboarding/enablement/ci/publish.test.ts",
+        "instructions": "Run node --test onboarding/enablement/ci/publish.test.ts from the repository root."
+      },
+      "expectedEvidence": [
+        "The pull request job checks the tarball and receipt produced by its own pack step. Identical published bytes pass, and a different package at the same version calls for a version bump.",
+        "The integration proof covers an unused version, a draft release, unavailable metadata, an existing tag without a matching release, and incorrect checkout provenance. The pull request mode issues only read operations. Canonical main publication still validates the exact artifact."
+      ],
+      "limits": [
+        "The test uses synthetic release and tag responses. Verify the resulting release and its checksum on the exact landed main commit."
+      ]
+    },
+    {
       "id": "desktop-frog-labs-wardrobe",
       "description": "Find the wardrobe in the Desktop frog section of the main Settings Labs page.",
       "platforms": ["linux-x11-xvfb"],
