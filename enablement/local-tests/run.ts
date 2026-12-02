@@ -13,8 +13,9 @@ import {desktopDependencies, desktopPackage} from './desktop-install.ts';
 import {owners, selectedOwners, routeDecision, routingProblems, desktopPackagingInputs} from '../ci/routing/consumers.ts';
 import {selectRange} from '../ci/select.ts';
 import {explainSelection} from './preview/explain.ts';
-import {diagnosticContracts, foregroundCommands, nativePrerequisites, timingContracts, codexStopHookTests, workflowContracts} from './contracts.ts';
+import {diagnosticContracts, foregroundCommands, nativePrerequisites, timingContracts, codexStopHookTests, onboardingCommands, workflowContracts} from './contracts.ts';
 export {owners} from '../ci/routing/consumers.ts';
+export {onboardingCommands} from './contracts.ts';
 import type {Admission} from './service.ts';
 
 export const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -80,16 +81,6 @@ export function toolingCommands(head = 'HEAD', paths: string[] | null = null): C
   ];
 }
 
-export function onboardingCommands(): Command[] {
-  const cwd = 'capture/desktop/ui/frontend';
-  return [
-    {argv: ['npm', 'run', 'test:onboarding-policy'], cwd},
-    {argv: ['npm', 'ci', '--prefix', 'tests/onboarding', '--ignore-scripts', '--no-audit', '--no-fund'], cwd},
-    {argv: ['npm', '--prefix', 'tests/onboarding', 'run', 'typecheck'], cwd},
-    {argv: ['node', '--experimental-strip-types', '--test', 'tests/connect/flow-hook.test.ts'], cwd},
-  ];
-}
-
 export function agentMediaCommands(): Command[] {
   const cwd = 'capture/agent/media';
   return [
@@ -112,7 +103,7 @@ export function commands(selected: Owner[], base: string, head: string, platform
       add(['node', bendDirectory(owner) + '/check.ts']);
   if (selected.includes('tooling')) result.push(...toolingCommands(head, scope.paths));
   else if (selected.includes('desktop')) result.push(...installationContracts(scope.paths, scope.workflowControls));
-  if (selected.includes('onboarding')) result.push(...onboardingCommands());
+  if (selected.includes('onboarding')) result.push(...onboardingCommands(scope.local ? scope.paths : undefined));
   if (selected.includes('capture')) {
     add(['node', '--experimental-strip-types', 'record/enablement/ci/media.ts']);
     result.push(...agentMediaCommands());

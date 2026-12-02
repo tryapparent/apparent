@@ -7,6 +7,7 @@ import {codexStopHookTest} from '../../shared/enablement/ci/inputs.ts';
 import {readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {settingsContractRequired} from '../../shared/enablement/ci/settings-inputs.ts';
+import {onboardingPublisherInputs, onboardingPublisherTest} from '../../shared/enablement/bend/consumers.ts';
 
 export function timingContracts(cwd: string): string[] {
   const tests: string[] = [];
@@ -31,6 +32,19 @@ export function foregroundCommands() {
     {argv: ['npm', 'run', 'typecheck'], cwd},
     {argv: ['npm', 'run', 'build'], cwd},
   ];
+}
+
+export function onboardingCommands(publisherPaths?: string[] | null) {
+  const cwd = 'capture/desktop/ui/frontend';
+  const commands = [
+    {argv: ['npm', 'run', 'test:onboarding-policy'], cwd},
+    {argv: ['npm', 'ci', '--prefix', 'tests/onboarding', '--ignore-scripts', '--no-audit', '--no-fund'], cwd},
+    {argv: ['npm', '--prefix', 'tests/onboarding', 'run', 'typecheck'], cwd},
+    {argv: ['node', '--experimental-strip-types', '--test', 'tests/connect/flow-hook.test.ts'], cwd},
+  ];
+  if (publisherPaths === null || publisherPaths?.some(path => onboardingPublisherInputs.has(path)))
+    commands.push({argv: ['node', '--test', onboardingPublisherTest], cwd: '.'});
+  return commands;
 }
 
 export function diagnosticContracts() {

@@ -3,7 +3,7 @@
 import {mkdirSync, realpathSync, writeFileSync} from 'node:fs';
 import {dirname, isAbsolute, relative, resolve, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {commands, contractTests, root} from '../run.ts';
+import {commands, contractTests, onboardingCommands, root} from '../run.ts';
 import type {Command} from '../run.ts';
 import {copyRunnerSources, fixtureBendDirectories} from '../support/sources.ts';
 export {copyRunnerSources} from '../support/sources.ts';
@@ -17,7 +17,11 @@ function within(parent: string, child: string): boolean {
 
 /** Only the suites exercised by the synthetic hook fixtures; no package execution. */
 export function finiteCheckPlan(): Command[] {
-  return [...contractTests(), ...commands(['tooling', 'onboarding', 'hermes'], 'fixture-base', 'fixture-head')];
+  return [
+    ...contractTests(),
+    ...commands(['tooling', 'hermes'], 'fixture-base', 'fixture-head'),
+    ...onboardingCommands(null),
+  ];
 }
 
 /** Preserve dispatch boundaries without recursively executing real hook/npm tests. */

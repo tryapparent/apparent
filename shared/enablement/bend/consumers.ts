@@ -3,6 +3,12 @@ import { sharedBendInput } from "./manifest.ts";
 
 export const sparklePolicySource = "shared/analytics/sparkle-outcomes.bend";
 export const sparklePolicyBuild = "shared/enablement/ci/bend/";
+export const onboardingPublisherTest =
+  "onboarding/enablement/ci/publish.test.ts";
+export const onboardingPublisherInputs = new Set([
+  "onboarding/enablement/ci/publish.ts",
+  onboardingPublisherTest,
+]);
 
 export function bendConsumers(path: string) {
   if (
@@ -67,7 +73,9 @@ export function bendConsumers(path: string) {
   if (
     path === ".github/workflows/stream-onboarding.yml" ||
     path === "onboarding/enablement/ci/bend/check.ts" ||
-    path === "onboarding/enablement/ci/pack.ts"
+    path === "onboarding/enablement/ci/pack.ts" ||
+    onboardingPublisherInputs.has(path) ||
+    path === "onboarding/enablement/verification.json"
   )
     return ["onboarding"] as const;
 }
