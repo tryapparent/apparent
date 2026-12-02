@@ -192,6 +192,38 @@ test("a failed refresh prevents retry and persistent 404 exits after the second 
   assert.equal(initialFailure.stderr, badSignature.stderr);
 });
 
+test("transient Ubuntu archive transport failures retry the install once", () => {
+  const mirror = archive.replace(
+    "https://archive.ubuntu.com/ubuntu",
+    "mirror+file:/etc/apt/apt-mirrors.txt",
+  );
+  const transient = {
+    status: 100,
+    stderr:
+      `E: Failed to fetch ${mirror}  503  Service Unavailable [IP: 192.0.2.5 443]\n` +
+      `E: Failed to fetch ${archive}  Connection failed [IP: 192.0.2.5 443]\n` +
+      archiveSummary,
+  };
+  for (const recovery of [good, transient]) {
+    const result = run([good, transient, recovery]);
+    assert.deepEqual(result.commands, [
+      hostedUpdate,
+      result.commands[1],
+      result.commands[1],
+    ]);
+    assert.equal(result.status, recovery.status);
+    assert.ok(result.stderr.startsWith(transient.stderr));
+  }
+  const integrity = {
+    status: 100,
+    stderr: transient.stderr.replace("Connection failed", "Hash Sum mismatch"),
+  };
+  const failed = run([good, integrity]);
+  assert.deepEqual(failed.commands, [hostedUpdate, failed.commands[1]]);
+  assert.equal(failed.status, integrity.status);
+  assert.equal(failed.stderr, integrity.stderr);
+});
+
 test("unrelated or ambiguous install failures keep their status and stderr and stop", () => {
   const unrelated = [
     { status: 23, stderr: missing.stderr },
@@ -204,10 +236,9 @@ test("unrelated or ambiguous install failures keep their status and stderr and s
     },
     {
       status: 100,
-      stderr: missing.stderr.replace(
-        "404  Not Found",
-        "503  Service Unavailable",
-      ),
+      stderr: missingArchive(
+        archive.replace("archive.ubuntu.com", "packages.example.invalid"),
+      ).replace("404  Not Found", "503  Service Unavailable"),
     },
     {
       status: 100,
