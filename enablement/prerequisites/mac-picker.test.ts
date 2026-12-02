@@ -4,6 +4,7 @@ import {execFileSync, spawn} from 'node:child_process';
 import {mkdtempSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {basename, join} from 'node:path';
+import {replyTransport} from './fixtures/mac-picker-reply.ts';
 import {panelScript, persistentPanelScript, PickerProcess, prepareStorageChange, cancelStorageChange, pickerStartupMs, type PickerDriver} from './mac-picker.ts';
 import {isolatePickerRuntime} from './mac-runtime.ts';
 import * as files from 'node:fs/promises';
@@ -898,21 +899,6 @@ function storagePoll(report: any, pause: () => Promise<void>) {
  return new Function('report','Date','performance','budget','sleep','process','fs',
   source.slice(start,end)+'\nreturn poll;')(report,{now:()=>now},{now:()=>now},(cap:number)=>cap,
   async()=>{now+=150;await pause();},{env:{}},{});
-}
-function replyTransport(messages: string[], stderr = '') {
- // Same ready/id/ok/error/value framing as persistentPanelScript. Real pipes
- // exercise PickerProcess classification; this is not an AX/native test.
- const worker=`
- process.stdout.write('{"type":"ready"}\\n');
- const messages=${JSON.stringify(messages)};
- const rl=require('node:readline').createInterface({input:process.stdin});
- rl.on('line',line=>{
-  const {id}=JSON.parse(line),error=messages.shift();
-  process.stderr.write(${JSON.stringify(stderr)},()=>{
-   process.stdout.write(JSON.stringify(error===undefined?{id,ok:true,value:'ready'}:{id,ok:false,error})+'\\n');
-  });
- });`;
- return new PickerProcess(()=>spawn(process.execPath,['-e',worker],{stdio:'pipe'}));
 }
 for(const message of [assistiveDenial,'System Events got an error: '+assistiveDenial])
 test('explicit assistive refusal stops the actual Storage poll and retains report/cleanup: '+message,async t=>{
