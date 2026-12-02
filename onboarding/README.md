@@ -23,10 +23,12 @@ Earlier builds ignore the new flag and may reopen an unfinished tour on launch.
 Onboarding versions independently of the desktop app. Change the version in
 `package.json` and refresh its npm lockfile and Composition's local dependency
 entry when delivering a new package. The Onboarding workflow checks and packs
-the package and installs the archive into a clean Node project. A successful
-main push publishes the checked archive, SHA-256 checksum and source receipt
-under `onboarding-v<version>` on GitHub Releases. Identical repacks reuse the
-published version. Changed bytes require a new version.
+the package and installs the archive into a clean Node project. The pull
+request check compares the packed bytes with the published version before
+publication. A successful main push publishes the checked archive, SHA-256
+checksum and source receipt under `onboarding-v<version>` on GitHub Releases.
+Identical repacks reuse the published version. Changed bytes require a new
+version.
 
 Download the tarball and checksum from that release, run
 `sha256sum -c apparent-onboarding-<version>.tgz.sha256`, then install it with
