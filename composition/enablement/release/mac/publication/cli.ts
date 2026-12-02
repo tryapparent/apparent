@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { gh, repository, verified } from "./assets.ts";
 import { updateFeed } from "./feed.ts";
 import { publish } from "./homebrew.ts";
@@ -24,7 +24,7 @@ if (command === "cask-publish" && directory && output) {
     const previous = old
       ? Buffer.from(old.content, "base64").toString("utf8")
       : "";
-    const next = updateFeed(previous, metadata);
+    const { content: next, outcome } = updateFeed(previous, metadata);
     const target = JSON.parse(
       gh(["api", `repos/${repository}/git/ref/tags/${metadata.tag}`]),
     );
@@ -48,6 +48,9 @@ if (command === "cask-publish" && directory && output) {
       Buffer.from(readback.content, "base64").toString("utf8"),
       next,
     );
+    if (process.env.GITHUB_OUTPUT)
+      appendFileSync(process.env.GITHUB_OUTPUT, `outcome=${outcome}\n`);
+    console.log(`Mac update feed outcome: ${outcome}`);
   }
 } else
   throw Error(

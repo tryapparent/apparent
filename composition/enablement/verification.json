@@ -45,6 +45,24 @@
       ]
     },
     {
+      "id": "mac-nightly-feed-supersession",
+      "description": "Recognize when the Mac Nightly update feed already serves a newer build.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Open the Desktop release outcome for a published Mac Nightly build after a newer build enters the update feed.",
+      "prerequisites": ["Node 22 and a candidate checkout."],
+      "runner": {
+        "path": "composition/enablement/release/mac/publication/nightly.test.ts",
+        "instructions": "Run node --test composition/enablement/release/mac/publication/nightly.test.ts composition/enablement/release/test/summary.test.ts from the repository root."
+      },
+      "expectedEvidence": [
+        "The earlier build leaves the newer feed intact and reports supersession. The release outcome keeps the verified download link and states that a newer build is already in the feed.",
+        "An identical latest build is idempotent. Conflicting bytes or an actual feed failure remain actionable errors."
+      ],
+      "limits": [
+        "The fixture supplies synthetic appcast and release results. Hosted permissions and the live feed are verified through the normal release workflow."
+      ]
+    },
+    {
       "id": "linux-updater-partial-response-diagnostics",
       "description": "Check the diagnostics for a Linux release-list response that stalls after HTTP 200.",
       "platforms": ["linux"],
