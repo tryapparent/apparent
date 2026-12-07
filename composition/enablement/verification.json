@@ -46,7 +46,7 @@
     },
     {
       "id": "linux-updater-partial-response-diagnostics",
-      "description": "Check the diagnostics for a Linux release-list response that stalls after HTTP 200.",
+      "description": "Check the diagnostics for Linux release-list timeouts before HTTP and during an HTTP 200 response.",
       "platforms": ["linux"],
       "userEntryPoint": "Run apparent update check on an installed Linux AppImage.",
       "prerequisites": [
@@ -54,9 +54,10 @@
       ],
       "runner": {
         "path": "engine/native/desktop/updates/transfer_tests.rs",
-        "instructions": "Run cargo test --locked --bin apparent partial_release_response_reports_timing_and_expected_bytes."
+        "instructions": "Run cargo test --locked --bin apparent capture::desktop::linux::updates::tests."
       },
       "expectedEvidence": [
+        "A stalled TLS handshake produces curl exit 28, a completed TCP timing, no TLS timing and no HTTP status or URL.",
         "A partial HTTP 200 response produces curl exit 28, first-byte and total times, and bounded downloaded and declared byte counts.",
         "The generated exception payload omits the response body."
       ],

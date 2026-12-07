@@ -2,6 +2,47 @@ use super::*;
 use std::io::{Read, Write};
 
 #[test]
+fn release_request_timeout_before_http_preserves_only_completed_connection_timings() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("https://{}", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        listener.set_nonblocking(true).unwrap();
+        let mut stream = loop {
+            match listener.accept() {
+                Ok((stream, _)) => break stream,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    assert!(std::time::Instant::now() < deadline);
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                Err(error) => panic!("fixture accept failed: {error}"),
+            }
+        };
+        stream.set_nonblocking(false).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        assert!(std::io::copy(&mut stream, &mut std::io::sink()).unwrap() > 0);
+    });
+    let output = Command::new("curl").args([
+        "--disable", "--silent", "--show-error", "--noproxy", "*",
+        "--connect-timeout", "1", "--max-time", "2",
+        "--write-out", CURL_HTTP_STATUS, "--url", &url,
+    ]).output().unwrap();
+    server.join().unwrap();
+    let error = updates::failure(Stage::ReleaseListFetch, download_output(output).unwrap_err());
+    let payload = crate::capture::desktop::workflow::error_reporting::update_payload_for_test(
+        &error, updates::Trigger::User,
+    );
+    let data = &payload["properties"]["updater"];
+    assert_eq!(data["exit_code"], 28);
+    assert!(data["http_status"].is_null());
+    assert_eq!(data["downloaded_bytes"], 0);
+    assert!(data["tcp_ms"].as_u64().unwrap() < data["transfer_ms"].as_u64().unwrap());
+    assert!(data.get("tls_ms").is_none());
+    assert!(!payload.to_string().contains(&url));
+    assert!(!payload.to_string().contains("127.0.0.1"));
+}
+
+#[test]
 fn partial_release_response_reports_timing_and_expected_bytes() {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -28,6 +69,7 @@ fn partial_release_response_reports_timing_and_expected_bytes() {
     assert_eq!(data["expected_bytes"], 8192);
     assert_eq!(data["downloaded_bytes"], 12);
     assert!(data["first_byte_ms"].as_u64().unwrap() < data["transfer_ms"].as_u64().unwrap());
+    assert!(data.get("tcp_ms").is_none());
     assert!(!payload.to_string().contains("private-body"));
 }
 
