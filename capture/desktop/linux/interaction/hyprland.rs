@@ -17,11 +17,9 @@ const MOD_CTRL: u32 = 4;
 const MOD_ALT: u32 = 8;
 const MOD_SUPER: u32 = 64;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Syntax {
-    Lua,
-    Hyprlang,
-}
+#[path = "../../../../engine/native/desktop/hyprland_syntax.rs"]
+mod syntax_probe;
+use syntax_probe::Syntax;
 
 static SYNTAX: Mutex<Option<Syntax>> = Mutex::new(None);
 /// The chords Apparent bound, by shortcut id (`record`, `paste`), to take them off again.
@@ -240,14 +238,7 @@ fn syntax() -> Result<Syntax> {
     if let Some(syntax) = *cached {
         return Ok(syntax);
     }
-    // `keyword` answers "can't work with non-legacy parsers" under a Lua config, and
-    // complains about the unknown option under a hyprlang one, so the probe changes nothing.
-    let reply = request("keyword apparent_probe 1")?;
-    let syntax = if reply.contains("non-legacy") {
-        Syntax::Lua
-    } else {
-        Syntax::Hyprlang
-    };
+    let syntax = syntax_probe::detect(request)?;
     *cached = Some(syntax);
     Ok(syntax)
 }
