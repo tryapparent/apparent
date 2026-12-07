@@ -1,6 +1,27 @@
 {
   "scenarios": [
     {
+      "id": "macos-dmg-installer",
+      "description": "Verify that the mounted disk image explains how to open the frog installer.",
+      "platforms": ["macos"],
+      "userEntryPoint": "Open the DMG in Finder and double-click Install apparent, or select it and press Command-O.",
+      "prerequisites": [
+        "An exact signed DMG candidate and an isolated Mac with an interactive Finder session."
+      ],
+      "runner": {
+        "path": "enablement/release/mac/verify-install.ts",
+        "scenario": "Manual Finder acceptance followed by automated package installation",
+        "instructions": "enablement/release/mac/README.md"
+      },
+      "expectedEvidence": [
+        "The Finder instruction and launcher are visible together in light and dark appearance.",
+        "Both Finder opening methods lead to the frog installer. Installation copies and opens the app."
+      ],
+      "limits": [
+        "The automated install gate checks the signed payload without exercising Finder interaction."
+      ]
+    },
+    {
       "id": "settings-preference-contract",
       "description": "Verify pane-bound preference coverage, native CLI discovery, Settings navigation and save acknowledgements.",
       "platforms": ["linux"],

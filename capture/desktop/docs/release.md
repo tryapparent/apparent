@@ -107,8 +107,8 @@ all later preview releases: replacing it breaks updates for installed copies. Th
 Sparkle key and production appcast are unrelated. Test an actual update between two previews on
 a Mac before announcing it; CI packaging and an appcast alone do not prove installation works.
 
-Open **Install apparent** from the disk image. Click the frog on the app icon
-to install and open apparent. If launching fails, retry from the installer.
+Double-click **Install apparent** in the DMG. Click the frog to install and open
+apparent. If launching fails, retry from the installer.
 
 The release builder signs and notarizes the installer and uses Electron
 Builder’s pinned dmgbuild backend for the launcher. It signs, notarizes

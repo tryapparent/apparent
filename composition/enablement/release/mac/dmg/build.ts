@@ -2,10 +2,12 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export function finderLayout(installer: string, version: string, build: string) {
   return {
     title: `apparent ${version} (${build})`,
+    background: fileURLToPath(new URL("background.png", import.meta.url)),
     filesystem: "HFS+",
     format: "UDZO",
     "compression-level": 9,
@@ -13,7 +15,7 @@ export function finderLayout(installer: string, version: string, build: string) 
     "text-size": 13,
     window: { position: { x: 80, y: 100 }, size: { width: 360, height: 260 } },
     contents: [
-      { path: installer, type: "file", x: 180, y: 105 },
+      { path: installer, type: "file", x: 180, y: 136 },
     ],
   };
 }
