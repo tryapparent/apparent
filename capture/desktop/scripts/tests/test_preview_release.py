@@ -108,7 +108,6 @@ class PreviewReleaseTest(unittest.TestCase):
             dmg = root / "dist/Apparent-Preview-0.123.2-arm64.dmg"
             layout = json.loads(dmg.read_text())
             self.assertEqual(layout["title"], "apparent 0.123.2 (123.2)")
-            self.assertNotIn("background", layout)
             self.assertEqual([Path(item["path"]).name for item in layout["contents"]],
                              ["Install apparent.app"])
             archive = (root / "dist/Apparent-Preview-0.123.2-arm64.zip").read_text()

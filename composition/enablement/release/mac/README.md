@@ -33,11 +33,17 @@ accept real packages. Revert the candidate caller to stop stable candidates;
 manual preview and installed clients remain independently usable.
 
 The DMG uses the checksum-pinned Electron Builder dmgbuild backend to create a
-Finder window with the frog installer, app and Applications shortcut. The frog
-icon uses the existing onboarding artwork. Its background
-1× and 2× PNGs live in `dmg/`. The backend writes Finder metadata before the
-existing signature and notarization steps. Revert the packaging change to restore
-the previous DMG layout.
+Finder window with the instruction “Double-click Install apparent” above the
+frog installer. The 1× and 2× PNGs in `dmg/` use Host Grotesk and the Paper and
+Carbon brand colors. Finder provides the icon label and Command-O opening
+behavior. The backend writes Finder metadata before signing and notarization.
+Revert the packaging change to restore the previous DMG layout.
+
+On an isolated Mac, open the exact signed DMG in Finder. Check that the
+instruction and frog launcher are fully visible in light and dark appearance
+at the default window size and after shrinking the window. Open the launcher
+with a double-click and with Command-O, then complete installation from the
+installer and confirm the installed app opens.
 
 Focused offline checks from the repository root:
 

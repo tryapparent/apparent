@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { stagePortable } from "./frontend.ts";
 import { distribution } from "./distribution.ts";
+import { finderLayout } from "./dmg/build.ts";
 import { test } from "node:test";
 import {
   alternateRunner,
@@ -38,6 +39,19 @@ const env = {
 };
 const cargo =
   '[package]\nname = "apparent"\nversion = "1.2.3"\n[dependencies]\n';
+test("the Finder instruction fits the disk image window at both scales", () => {
+  const layout = finderLayout("/dist/Install apparent.app", "1.2.3", "123.1");
+  const { width, height } = layout.window.size;
+  for (const [path, scale] of [
+    [layout.background, 1],
+    [layout.background.replace(/\.png$/, "@2x.png"), 2],
+  ] as const) {
+    const png = readFileSync(path);
+    assert.equal(png.toString("ascii", 12, 16), "IHDR");
+    assert.equal(png.readUInt32BE(16), width * scale);
+    assert.equal(png.readUInt32BE(20), height * scale);
+  }
+});
 test("accepts exactly the admitted checkout, Cargo version and stable tag", () => {
   validate(env, cargo, env.CANDIDATE_SHA);
   validate(
