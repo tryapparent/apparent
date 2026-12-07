@@ -50,6 +50,29 @@ impl ApparentCoordinator {
         Ok(())
     }
 
+    fn cancel_capture_attempt(&mut self) {
+        #[cfg(target_os = "linux")]
+        { self.shortcut.hold = None; }
+        display_selection::cancel();
+        if let Some(session) = self.onboarding.as_mut() {
+            session.input(crate::capture::desktop::settings::onboarding::Input::CaptureEnded { completed: false });
+        }
+        self.playback.take();
+        apparent_log("cancel_recording invoked");
+        #[cfg(target_os = "linux")]
+        {
+            use workflow::Cancellation;
+            if self.active_recording.is_some() {
+                Cancellation::DiscardActiveRecording.emit();
+            } else {
+                Cancellation::NoActiveRecording.emit();
+            }
+        }
+        self.discard_recording();
+        #[cfg(target_os = "linux")]
+        workflow::Cancellation::DiscardReturned.emit();
+    }
+
     pub fn cancel_recording(&mut self, cx: &mut Context<Self>) {
         #[cfg(target_os = "linux")]
         if let Err(error) = self.cancel_pending_screen_start() {

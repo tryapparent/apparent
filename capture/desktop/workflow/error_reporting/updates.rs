@@ -140,19 +140,8 @@ impl fmt::Display for CommandFailure {
 impl Error for CommandFailure {
     fn source(&self) -> Option<&(dyn Error + 'static)> { Some(self.source.as_ref()) }
 }
-#[derive(Clone, Debug, Default, serde::Serialize)]
-pub(crate) struct Http {
-    pub transfer_ms: Option<u32>,
-    pub first_byte_ms: Option<u32>,
-    pub downloaded_bytes: Option<u32>,
-    pub expected_bytes: Option<u32>,
-    #[serde(rename = "http_status")]
-    pub status: Option<u16>,
-    pub rate_limit_remaining: Option<u32>,
-    pub rate_limit_limit: Option<u32>,
-    pub rate_limit_reset_after_seconds: Option<u32>,
-    pub retry_after_seconds: Option<u32>,
-}
+include!("../../../../engine/diagnostics/reporting/updater_http.rs");
+
 pub(crate) fn command_failure(process: Process, status: ExitStatus, mut http: Http, source: anyhow::Error) -> anyhow::Error {
     http.status = http.status.filter(|code| (100..=599).contains(code));
     anyhow::Error::new(CommandFailure {process, exit_code: status.code(), signal: status.signal(), http, source})
