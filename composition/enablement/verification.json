@@ -66,6 +66,26 @@
       ]
     },
     {
+      "id": "linux-recorder-exit-evidence",
+      "description": "Check the Linux supervisor's cancellation checkpoints and interrupted-supervision boot comparison.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Cancel a recording in Linux Desktop, or relaunch Desktop after interrupted process supervision.",
+      "prerequisites": [
+        "A native Linux test build. The fixture uses synthetic child processes and temporary pending records."
+      ],
+      "runner": {
+        "path": "engine/diagnostics/supervisor/tests.rs",
+        "instructions": "Run cargo test --locked --bin apparent native_supervisor::tests."
+      },
+      "expectedEvidence": [
+        "A synthetic SIGBUS after the cancellation marker records the last recognized discard checkpoint.",
+        "Replay of an interrupted record distinguishes the same boot, a different boot and unavailable boot evidence without sending an identifier or inventing an exit status."
+      ],
+      "limits": [
+        "The fixtures exercise observation and replay locally. They do not reproduce the production trigger or send events to PostHog."
+      ]
+    },
+    {
       "id": "agents-settings-video-proof",
       "description": "Verify the Agents pane after retirement of the video-proof preference.",
       "platforms": ["linux", "macos"],

@@ -1,6 +1,7 @@
 use super::{FinishPhase, Record};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
+use std::io::Write;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
@@ -16,12 +17,7 @@ pub(super) enum Stage {
     UnexpectedReturn,
 }
 
-pub(super) fn stage(line: &[u8]) -> Option<Stage> {
-    let line = std::str::from_utf8(line).ok()?;
-    let (stamp, message) = line.strip_prefix('[')?.split_once("] ")?;
-    if !stamp.bytes().all(|c| c.is_ascii_digit()) {
-        return None;
-    }
+fn stage(message: &str) -> Option<Stage> {
     if message.starts_with("run_app started pid=") {
         Some(Stage::Idle)
     } else if message.starts_with("Recording ") {
@@ -41,19 +37,51 @@ pub(super) fn stage(line: &[u8]) -> Option<Stage> {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(in crate::capture::desktop) enum Cancellation {
+    DiscardActiveRecording,
+    NoActiveRecording,
+    DiscardReturned,
+}
+
+impl Cancellation {
+    fn marker(self) -> &'static str {
+        match self {
+            Self::DiscardActiveRecording => "apparent-native-cancel: discard_active_recording",
+            Self::NoActiveRecording => "apparent-native-cancel: no_active_recording",
+            Self::DiscardReturned => "apparent-native-cancel: discard_returned",
+        }
+    }
+
+    pub(in crate::capture::desktop) fn emit(self) {
+        let _ = writeln!(std::io::stderr(), "{}", self.marker());
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Observation {
     Stage(Stage),
     FinishPhase(FinishPhase),
+    Cancellation(Cancellation),
 }
 
 impl Observation {
     pub(super) fn read(line: &[u8]) -> Option<Self> {
         if line.starts_with(b"apparent-native-finish: ") {
             FinishPhase::from_marker(line).map(Self::FinishPhase)
+        } else if line.starts_with(b"apparent-native-cancel: ") {
+            [Cancellation::DiscardActiveRecording, Cancellation::NoActiveRecording, Cancellation::DiscardReturned]
+                .into_iter()
+                .find(|phase| phase.marker().as_bytes() == line)
+                .map(Self::Cancellation)
         } else {
-            stage(line).map(Self::Stage)
+            let (stamp, message) = std::str::from_utf8(line).ok()?.strip_prefix('[')?.split_once("] ")?;
+            if !stamp.bytes().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            stage(message).map(Self::Stage)
         }
     }
 
@@ -75,6 +103,7 @@ impl Observation {
                 record.finish_phase = Some(next);
                 true
             }
+            Self::Cancellation(_) => record.stage == Stage::Cancelled && record.consent.is_some(),
         };
         if changed && record.consent.is_some() {
             record.trace.push(self, elapsed_ms);

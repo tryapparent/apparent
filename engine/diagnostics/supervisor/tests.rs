@@ -1,5 +1,4 @@
 use super::*;
-use super::trace::stage;
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::sync::atomic::AtomicUsize;
 
@@ -32,6 +31,16 @@ fn supervised_fixture_process() {
             "term" => loop {
                 std::thread::sleep(Duration::from_millis(10));
             },
+            "bus" => {
+                eprintln!("[125] cancel_recording invoked");
+                Cancellation::DiscardActiveRecording.emit();
+                eprintln!("apparent-native-cancel: discard_returned private canary");
+                unsafe {
+                    assert_eq!(libc::prctl(libc::PR_SET_DUMPABLE, 0, 0, 0, 0), 0);
+                    assert_ne!(libc::signal(libc::SIGBUS, libc::SIG_DFL), libc::SIG_ERR);
+                    libc::raise(libc::SIGBUS);
+                }
+            }
             _ => {}
         }
         return;
@@ -50,7 +59,7 @@ fn supervised_fixture_process() {
 
 #[test]
 fn production_supervision_records_signal_and_removes_clean_exit_markers() {
-    for mode in ["kill", "clean", "term"] {
+    for mode in ["kill", "clean", "term", "bus"] {
         let directory = tempfile::tempdir().unwrap();
         fs::set_permissions(directory.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let mut child = Command::new(std::env::current_exe().unwrap())
@@ -104,17 +113,15 @@ fn production_supervision_records_signal_and_removes_clean_exit_markers() {
             assert!(status.success());
             assert!(records.is_empty());
         } else {
-            assert!(!status.success());
+            assert!(!status.success(), "fixture did not terminate for {mode}");
             assert_eq!(records.len(), 1);
-            assert_eq!(
-                records[0].signal,
-                Some(if mode == "kill" {
-                    libc::SIGKILL
-                } else {
-                    libc::SIGTERM
-                })
-            );
-            let diagnostics = records[0].diagnostics();
+            let expected_signal = match mode {
+                "kill" => libc::SIGKILL,
+                "bus" => libc::SIGBUS,
+                _ => libc::SIGTERM,
+            };
+            assert_eq!(records[0].signal, Some(expected_signal));
+            let diagnostics = records[0].diagnostics(None);
             if mode == "kill" {
                 assert_eq!(diagnostics["last_stage"], "finishing");
                 assert_eq!(diagnostics["last_finish_phase"], "building_bundle");
@@ -122,6 +129,11 @@ fn production_supervision_records_signal_and_removes_clean_exit_markers() {
                 assert_eq!(steps.last().unwrap()["checkpoint"]["finish_phase"], "building_bundle");
                 assert!(steps.windows(2).all(|pair| pair[0]["elapsed_ms"].as_u64() <= pair[1]["elapsed_ms"].as_u64()));
                 assert!(!diagnostics.to_string().contains("private transcript canary"));
+            } else if mode == "bus" {
+                assert_eq!(diagnostics["last_stage"], "cancelled");
+                let steps = diagnostics["recent_steps"].as_array().unwrap();
+                assert_eq!(steps.last().unwrap()["checkpoint"]["cancellation"], "discard_active_recording");
+                assert!(!diagnostics.to_string().contains("private canary"));
             } else {
                 assert_eq!(diagnostics["last_stage"], "shortcut");
                 assert!(diagnostics["last_finish_phase"].is_null());
@@ -138,6 +150,7 @@ fn fixture() -> Record {
         consent: Some("initial".into()),
         supervisor: 0,
         identity: String::new(),
+        boot_marker: None,
         child: 0,
         child_identity: String::new(),
         created_ms: crate::shared::clock::now_epoch_ms(),
@@ -231,6 +244,41 @@ fn active_supervisor_is_not_a_crash_but_stale_identity_is() {
 }
 
 #[test]
+fn interrupted_supervision_reports_boot_change_without_identifiers() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("pending.json");
+    let original_boot = "00000000-0000-4000-8000-000000000001";
+    let other_boot = "00000000-0000-4000-8000-000000000002";
+    for (started, current, expected) in [
+        (None, Some(other_boot), serde_json::Value::Null),
+        (Some(original_boot), None, serde_json::Value::Null),
+        (Some(original_boot), Some(original_boot), false.into()),
+        (Some(original_boot), Some(other_boot), true.into()),
+    ] {
+        let mut record = fixture();
+        record.supervisor = std::process::id();
+        record.identity = "stale".into();
+        record.signal = None;
+        record.exited_ms = None;
+        record.boot_marker = started.map(|id| boot_marker(&record.id, id));
+        save(&path, &record).unwrap();
+        assert!(!fs::read_to_string(&path).unwrap().contains(original_boot));
+        replay_with(directory.path(), || Some("initial".into()), |record| {
+            let diagnostics = record.diagnostics(current);
+            assert_eq!(diagnostics["supervisor_lost"], true);
+            assert_eq!(diagnostics["boot_changed"], expected);
+            assert!(diagnostics["signal"].is_null());
+            assert!(diagnostics["exit_code"].is_null());
+            assert!(diagnostics["exited_at_ms"].is_null());
+            assert!(!diagnostics.to_string().contains(original_boot));
+            assert!(diagnostics.get("boot_marker").is_none());
+            true
+        });
+        assert!(!path.exists());
+    }
+}
+
+#[test]
 fn private_records_reject_symlinks_modes_and_unknown_fields() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("pending.json");
@@ -271,9 +319,10 @@ fn real_killed_process_leaves_only_allowlisted_stage() {
 
 #[test]
 fn ordinary_stderr_cannot_create_a_stage() {
-    assert_eq!(stage(b"private text finish_recording invoked"), None);
-    assert_eq!(stage(b"[private] emit_capture_shortcut"), None);
-    assert_eq!(stage(b"[123] emit_capture_shortcut"), Some(Stage::Shortcut));
+    assert_eq!(Observation::read(b"private text finish_recording invoked"), None);
+    assert_eq!(Observation::read(b"[private] emit_capture_shortcut"), None);
+    assert_eq!(Observation::read(b"[123] emit_capture_shortcut"), Some(Observation::Stage(Stage::Shortcut)));
+    assert_eq!(Observation::read(b"apparent-native-cancel: discard_returned"), Some(Observation::Cancellation(Cancellation::DiscardReturned)));
 }
 
 #[test]

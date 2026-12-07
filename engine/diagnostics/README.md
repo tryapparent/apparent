@@ -18,6 +18,9 @@ A missing milestone is unknown. The new field does not affect error grouping.
 transitions with monotonic milliseconds since observation began. It lives on
 the exception and has no separate ingestion or session identity. Phase and
 step history are cleared when the reporting generation changes.
+For cancellation, the history distinguishes entering discard with or without an
+active recording and returning from discard. Returning does not imply success.
+The markers preserve the existing cancellation fingerprint.
 
 For Linux SIGKILL, `native_exit.cgroup_oom_kill_increased` is an optional
 boolean comparing the local OOM kill counter of the cgroup observed for the
@@ -36,6 +39,10 @@ after seven days. Each record has a stable event UUID for retry deduplication.
 PID start times prevent a live recorder or a reused PID being mistaken for a
 crash. If both monitor and recorder disappear, the next launch reports an
 interrupted supervision with unknown exit status, not a claimed signal.
+Those reports include `native_exit.boot_changed` when the launch and replay
+can both read the boot ID. Only the comparison is sent. The private pending
+record keeps a per-event digest for the comparison and never saves the boot ID.
+Older records or unavailable boot IDs produce null.
 
 Engine owns the native process/durability mechanism. The existing native reporting
 adapter injects consent, transport and cooperative-shutdown capabilities; Engine

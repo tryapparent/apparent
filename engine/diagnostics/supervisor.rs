@@ -1,5 +1,6 @@
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
@@ -28,6 +29,7 @@ use oom::OomSample;
 mod trace;
 use trace::{Observation, Stage, Trace};
 pub(in crate::capture::desktop) use finish::FinishPhase;
+pub(in crate::capture::desktop) use trace::Cancellation;
 
 const CHILD: &str = "APPARENT_SUPERVISOR_PID";
 
@@ -46,6 +48,8 @@ struct Record {
     consent: Option<String>,
     supervisor: u32,
     identity: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    boot_marker: Option<[u8; 16]>,
     child: u32,
     child_identity: String,
     created_ms: u64,
@@ -72,7 +76,13 @@ struct Record {
 }
 
 impl Record {
-    fn diagnostics(&self) -> serde_json::Value {
+    fn diagnostics(&self, boot_id: Option<&str>) -> serde_json::Value {
+        let boot_changed = if self.supervisor != 0 {
+            self.boot_marker.zip(boot_id.map(|boot_id| boot_marker(&self.id, boot_id)))
+                .map(|(recorded, current)| recorded != current)
+        } else {
+            None
+        };
         serde_json::json!({
             "exit_code": self.code,
             "signal": self.signal,
@@ -85,8 +95,23 @@ impl Record {
             "started_at_ms": self.created_ms,
             "exited_at_ms": self.exited_ms,
             "supervisor_lost": self.supervisor != 0,
+            "boot_changed": boot_changed,
         })
     }
+}
+
+fn boot_id() -> Option<String> {
+    let value = fs::read_to_string("/proc/sys/kernel/random/boot_id").ok()?;
+    let value = value.trim();
+    (value.len() == 36 && value.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-'))
+        .then(|| value.to_owned())
+}
+
+fn boot_marker(event_id: &str, boot_id: &str) -> [u8; 16] {
+    let hash = Sha256::new().chain_update(event_id).chain_update(boot_id).finalize();
+    let mut marker = [0; 16];
+    marker.copy_from_slice(&hash[..16]);
+    marker
 }
 
 pub(crate) fn is_child() -> bool {
@@ -182,12 +207,13 @@ fn read(path: &Path) -> Option<Record> {
 }
 
 fn replay(directory: &Path, hooks: &Hooks) {
+    let boot_id = boot_id();
     replay_with(directory, hooks.consent, |record| {
         let metadata = serde_json::json!({"build": record.build, "commit_sha": record.revision, "$app_version": record.version, "package_version": record.version, "release_version": record.release, "$release_id": record.release_id, "channel": record.channel, "environment": record.environment, "build_modified": record.modified});
         record
             .consent
             .as_ref()
-            .is_some_and(|consent| (hooks.deliver)(consent, record.diagnostics(), &record.id, metadata))
+            .is_some_and(|consent| (hooks.deliver)(consent, record.diagnostics(boot_id.as_deref()), &record.id, metadata))
     });
 }
 
@@ -347,6 +373,7 @@ pub(crate) fn run(hooks: Hooks) -> Result<()> {
             consent: (hooks.consent)(),
             supervisor: parent,
             identity: identity(parent).unwrap_or_default(),
+            boot_marker: boot_id().map(|boot_id| boot_marker(&id, &boot_id)),
             child: 0,
             child_identity: String::new(),
             created_ms: crate::shared::clock::now_epoch_ms(),
