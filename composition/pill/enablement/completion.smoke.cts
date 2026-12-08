@@ -169,6 +169,30 @@ test("packaged Record result reaches the pill and survives renderer reload", asy
     await page.screenshot({
       path: path.join(evidence, "completion-icon-row.png"),
     });
+  const warning = "Saved · paste dispatched · No words";
+  await application.evaluate((_electron, view) => {
+    process.stdin.emit("data", JSON.stringify({ type: "state", view }) + "\n");
+  }, {
+    ...view,
+    revision: 2,
+    label: warning,
+    warning,
+    actions: view.actions.map((action) => ({ ...action, primary: false })),
+  });
+  await expect(page.getByRole("status")).toHaveText(warning);
+  await expect(page.locator(".indicator-slot")).toHaveAttribute("title", warning);
+  await expect(page.locator(".completion-warning")).toBeVisible();
+  await expect(page.locator(".controls button[data-icon-only=true]")).toHaveCount(3);
+  assert.deepEqual(
+    await page.locator(".indicator-slot,.controls button").evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().width),
+    ),
+    [44, 44, 44, 44],
+  );
+  if (evidence)
+    await page.screenshot({
+      path: path.join(evidence, "completion-audio-warning.png"),
+    });
   await application.evaluate(
     (_electron, view) =>
       process.stdin.emit(
@@ -177,7 +201,7 @@ test("packaged Record result reaches the pill and survives renderer reload", asy
       ),
     {
       ...view,
-      revision: 2,
+      revision: 3,
       label: "Saved · open bundle (copy failed)",
       copyFailed: true,
       actions: view.actions.map((action) =>

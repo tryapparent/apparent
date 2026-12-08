@@ -139,6 +139,7 @@
 .pill[data-compact-completion=true] .lead { padding:0; }
 .pill[data-compact-completion=true] .controls { gap:2px; }
 .pill[data-compact-completion=true] .indicator.completed { width:17px;height:17px; }
+.pill .indicator.completed.completion-warning { color:var(--apparent-warning); }
 
 .pill:has(> .pill-draw-reminder) {
   display: flex;

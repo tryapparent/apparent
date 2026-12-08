@@ -114,10 +114,13 @@ export function PillSurface({
   const uploading = view.shareIndicator === "uploading";
   const uploadStopped = view.shareIndicator === "retry";
   const recording = view.phase === "recording";
-  const compactCompletion = view.phase === "completed" && !view.warning &&
+  const completionWarning = view.phase === "completed" && view.warning === view.label;
+  const compactCompletion = view.phase === "completed" &&
     view.actions.length === 3 &&
     !view.actions.some((action) => action.id === "copy-link") &&
-    (view.copyFailed || ["Saved", "Copied", "Saved · copied", "Saved · paste dispatched"].includes(view.label));
+    (completionWarning || (!view.warning &&
+      (view.copyFailed || ["Saved", "Copied", "Saved · copied", "Saved · paste dispatched"].includes(view.label))));
+  const completionStatus = view.copyFailed && !completionWarning ? "Saved" : view.label;
   const microphoneInput = recording ? view.inputWaveform : null;
   const finish = recording ? view.actions.find((action) => action.id === "finish") : undefined;
   const starting = finish?.enabled === false;
@@ -172,7 +175,7 @@ export function PillSurface({
               }}
             >
               <span className={`indicator-slot ${view.phase}`}
-                title={compactCompletion ? view.copyFailed ? "Saved" : view.label : undefined}>
+                title={compactCompletion ? completionStatus : undefined}>
                 {!practiceExample && microphoneInput !== null && (
                   <InputMeter
                     input={microphoneInput}
@@ -207,6 +210,8 @@ export function PillSurface({
                     aria-hidden="true"
                     className="indicator stopped"
                   />
+                ) : compactCompletion && completionWarning ? (
+                  <CircleAlert aria-hidden="true" className="indicator completed completion-warning" />
                 ) : view.phase === "completed" ? (
                   <Check aria-hidden="true" className="indicator completed" />
                 ) : view.phase === "processing" ? (
@@ -224,7 +229,7 @@ export function PillSurface({
               {recording ? (
                 <span className="sr-only" role="status">{view.label}</span>
               ) : compactCompletion ? (
-                <span className="sr-only" role="status">{view.copyFailed ? "Saved" : view.label}</span>
+                <span className="sr-only" role="status">{completionStatus}</span>
               ) : (
                 <span className="clock" role={view.phase === "completed" ? "status" : undefined}>
                   {view.phase === "processing" ? "Processing…" : view.label}
