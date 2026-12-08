@@ -52,6 +52,37 @@ test("a published Linux Main release remains visible after Mac runner failure", 
   assert.doesNotMatch(result, /Mac Nightly update discovery needs attention/);
 });
 
+test("a superseded Mac Nightly feed preserves published links and ends retry advice", async () => {
+  const jobs = {
+    ...pending(),
+    publish: job("success", {
+      sha: source,
+      tag: `mac-nightly-v2-${source}`,
+      downloads: JSON.stringify([{ name: "Apparent-Nightly.dmg", size: 5 }]),
+    }),
+    feed: job("success", { outcome: "superseded" }),
+  };
+  const env = { RELEASE_CHANNEL: "mac-nightly" };
+  const request: typeof fetch = async () =>
+    new Response("a", {
+      status: 206,
+      headers: { "content-range": "bytes 0-0/5" },
+    });
+  const superseded = await releaseSummary(jobs, env, request);
+  assert.match(
+    superseded,
+    /Published[\s\S]*Apparent-Nightly\.dmg[\s\S]*A newer build is already in the Mac Nightly update feed/,
+  );
+  assert.doesNotMatch(superseded, /Retry the feed/);
+  jobs.feed.result = "failure";
+  const failure = await releaseSummary(jobs, env, request);
+  assert.match(failure, /Retry the feed for the exact producer attempt/);
+  assert.doesNotMatch(
+    failure,
+    /A newer build is already in the Mac Nightly update feed/,
+  );
+});
+
 test("a superseded source is distinct from an unsuccessful admission", async () => {
   const jobs = pending();
   jobs.admit = job("success", { superseded_by: newer });

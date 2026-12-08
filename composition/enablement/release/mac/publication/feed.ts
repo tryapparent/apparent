@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import type { distribution } from "../distribution.ts";
 import { macProduct } from "../metadata.ts";
 type Metadata = ReturnType<typeof distribution>["metadata"];
+type FeedUpdate = {
+  content: string;
+  outcome: "advanced" | "current" | "superseded";
+};
 function compare(left: string, right: string) {
   const a = left.split(".").map(BigInt),
     b = right.split(".").map(BigInt);
@@ -40,7 +44,7 @@ export function updateFeed(
   previous: string,
   metadata: Metadata,
   now = new Date(),
-) {
+): FeedUpdate {
   const nightly = macProduct(metadata.channel).nightly;
   const old = !previous && nightly ? null : latest(previous);
   if (old?.version === metadata.version && old.build === metadata.buildNumber) {
@@ -50,19 +54,26 @@ export function updateFeed(
         old.item.includes(`length="${metadata.length}"`),
       "Existing feed version/build refers to different bytes",
     );
-    return previous;
+    return { content: previous, outcome: "current" };
   }
   if (!nightly) assertNewVersion(previous, metadata.version!);
-  if (old)
-    assert(
-      compare(metadata.buildNumber!, old.build) > 0,
-      "Candidate build must exceed the live preview build",
-    );
+  if (old) {
+    const order = compare(metadata.buildNumber!, old.build);
+    if (nightly && order < 0)
+      return { content: previous, outcome: "superseded" };
+    assert(order > 0, "Candidate build must exceed the live preview build");
+  }
   const download = nightly ? `<link>${metadata.dmgUrl}</link>` : "";
   const item = `<item><title>${metadata.version}</title>${download}<pubDate>${now.toUTCString()}</pubDate><sparkle:version>${metadata.buildNumber}</sparkle:version><sparkle:shortVersionString>${metadata.version}</sparkle:shortVersionString><sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion><sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements><enclosure url="${metadata.zipUrl}" length="${metadata.length}" type="application/octet-stream" sparkle:edSignature="${metadata.edSignature}" /></item>`;
   if (!old)
-    return `<?xml version="1.0" encoding="utf-8"?>\n<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Apparent Nightly</title>\n${item}\n</channel></rss>\n`;
+    return {
+      content: `<?xml version="1.0" encoding="utf-8"?>\n<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>Apparent Nightly</title>\n${item}\n</channel></rss>\n`,
+      outcome: "advanced",
+    };
   assert.equal((previous.match(/<channel(?:\s[^>]*)?>/g) ?? []).length, 1);
   assert.equal((previous.match(/<\/channel>/g) ?? []).length, 1);
-  return previous.replace(/<item(?:\s[^>]*)?>/, item + "\n<item>");
+  return {
+    content: previous.replace(/<item(?:\s[^>]*)?>/, item + "\n<item>"),
+    outcome: "advanced",
+  };
 }
