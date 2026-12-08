@@ -103,6 +103,27 @@
       ]
     },
     {
+      "id": "macos-launch-during-permission-observation",
+      "description": "Open the saved startup surface while the first permission observation is pending.",
+      "platforms": ["macos"],
+      "userEntryPoint": "Cold-launch Apparent Preview with a fresh profile, then repeat with completed setup.",
+      "prerequisites": [
+        "An isolated macOS desktop with the signed candidate and private profiles."
+      ],
+      "runner": {
+        "path": "onboarding/enablement/README.md",
+        "instructions": "Follow the macOS launch during permission observation procedure."
+      },
+      "expectedEvidence": [
+        "Welcome or Settings becomes visible and accepts input before the delayed permission result. Keep the existing foreground surface when the first result arrives.",
+        "Live results update permission controls and a recording requiring an unavailable or revoked grant does not start.",
+        "An explicit permission-repair restart still opens the repair surface with the live blockers."
+      ],
+      "limits": [
+        "The injected delay verifies startup ordering. Measure unmodified cold and warm launches separately for real latency."
+      ]
+    },
+    {
       "id": "macos-screen-recording-guide",
       "description": "Add the installed Nightly app to Screen & System Audio Recording from the compact permissions guide.",
       "platforms": ["macos"],
