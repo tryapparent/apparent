@@ -60,6 +60,31 @@ test without Cargo, Electron, or a Mac. Actual OS grants and fallback
 presentation still require native acceptance. Roll back the Bend source,
 table, Cargo adapter and package wiring together. Saved steps keep the same
 names and compatibility aliases.
+
+## macOS launch during permission observation
+
+Normal startup uses saved onboarding progress while a background thread reads
+current permissions. Recording admission and explicit permission-repair
+restarts still require live grants.
+
+Use the signed candidate in an isolated Mac desktop. Launch its executable with
+`APPARENT_HELPER` set to a private executable wrapper around the bundled helper.
+Delay the first `permissions` call by four seconds, using a fresh private
+marker for each cold launch. Log the start and end of that call separately
+from the helper's stdout and forward all arguments to the real helper.
+The delayed observation expires, so subsequent calls must run without delay.
+Compare process start, the first visible and responsive window, and the end
+of the delayed call. Quit between cold launches.
+
+With a fresh profile, verify that Welcome opens and responds before the delayed
+read completes. With completed setup, verify the same for About. Open the
+permission controls and verify that the live result replaces the checking
+state without relaunching the startup surface. With Screen Recording revoked
+and the system capture picker disabled, try Record before and after the
+result. The pending read must not admit capture, and the denial must open
+repair. Verify the explicit permission-repair restart using the guide below
+with the normal helper.
+
 ## macOS Screen Recording guide
 
 Use a signed Nightly candidate installed on an isolated Mac with a fresh permission state. From Onboarding's Screen & System Audio Recording row, choose **Open Settings**. Check the compact card at normal window size and with System Settings filling the smallest supported display. Repeat in both themes.

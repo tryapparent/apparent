@@ -1,3 +1,5 @@
+include!("../../../engine/permissions/observation.rs");
+
 #[cfg(any(test, target_os = "macos"))]
 fn restore_picker_exclusion(ids: &mut Vec<u32>, picker: Option<u32>) {
     if let Some(id) = picker.filter(|id| *id > 0)
@@ -292,22 +294,8 @@ pub fn run_app(
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         let agent_rx = crate::capture::desktop::workflow::agent_capture::listen().map_err(|error| apparent_log(format!("Agent capture control unavailable: {error:#}"))).ok();
 
-        let mut onboarding_initialized = screenshot_out.is_some()
-            || std::env::var_os("APPARENT_NO_ONBOARDING").is_some();
-        if screenshot_out.is_none() {
-            let sender = telemetry.ui_sender.clone();
-            let mut launch = !onboarding_initialized;
-            std::thread::spawn(move || {
-                loop {
-                    let grants = crate::composition::observe_permissions();
-                    let launch = grants.is_some() && std::mem::take(&mut launch);
-                    if sender.send(LiveOverlayEvent::PermissionFacts(grants, launch)).is_err() {
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(500));
-                }
-            });
-        }
+        let (mut onboarding_initialized, launch_without_grants) =
+            start_desktop_permission_observation(screenshot_out.is_some(), &telemetry);
         let has_initial = initial_bundle.is_some();
         let coordinator = cx.new(|_| ApparentCoordinator::new(telemetry, initial_bundle));
         #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -320,6 +308,14 @@ pub fn run_app(
         #[cfg(any(target_os = "macos", target_os = "linux"))]
         if reopen_settings {
             coordinator.update(cx, |coord, _| coord.open_settings(Some(crate::capture::desktop::settings::Pane::About)));
+        }
+        if launch_without_grants {
+            coordinator.update(cx, |coord, cx| {
+                coord.onboarding_event(
+                    settings::onboarding::Event::Launch(crate::permission_facts::Grants::unavailable()),
+                    cx,
+                );
+            });
         }
         #[cfg(target_os = "linux")]
         if let Err(error) = crate::capture::desktop::linux::update::mark_relaunch_ready() {
@@ -524,7 +520,7 @@ pub fn run_app(
                             }
                             LiveOverlayEvent::PermissionFacts(grants, launch) => {
                                 coord.permission_facts(grants, launch, cx);
-                                onboarding_initialized = true;
+                                onboarding_initialized |= launch || cfg!(not(target_os = "macos"));
                             }
                             LiveOverlayEvent::Settings(event) => coord.settings_event(event, cx),
                         });
