@@ -1,4 +1,22 @@
-use super::{PublicReleaseLimit, latest_candidate_with, tests::stable_release_fixture, REPO};
+use anyhow::Result;
+use super::{Candidate, PublicReleaseLimit, REPO, latest_candidate_from, release_history};
+
+pub(super) fn latest_candidate_with(
+    channel: &'static str,
+    arch: &str,
+    fetch: &impl Fn(&str) -> Result<Vec<u8>>,
+) -> Result<Option<Candidate>> {
+    latest_candidate_from(channel, arch, || release_history(fetch), fetch)
+}
+
+pub(super) fn stable_release_fixture(tag: &str, arch: &str) -> serde_json::Value {
+    let name = format!("Apparent-{}-linux-{arch}.AppImage", tag.strip_prefix('v').unwrap_or(tag));
+    let prefix = format!("https://github.com/{REPO}/releases/download/{tag}/");
+    serde_json::json!({"tag_name": tag, "draft": false, "prerelease": false,
+        "published_at": "2026-11-01T00:00:00Z", "assets": [
+            {"name": name, "browser_download_url": format!("{prefix}{name}")},
+            {"name": format!("{name}.sha256"), "browser_download_url": format!("{prefix}{name}.sha256")}]})
+}
 
 #[test]
 fn main_channel_orders_publications_across_release_pages() {
