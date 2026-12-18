@@ -87,6 +87,27 @@
       ]
     },
     {
+      "id": "linux-updater-metadata-recovery",
+      "description": "Check release-list recovery and checksum connection diagnostics in the Linux updater.",
+      "platforms": ["linux"],
+      "userEntryPoint": "Run apparent update check on an installed Linux AppImage.",
+      "prerequisites": [
+        "A native Linux test build, curl and an isolated loopback fixture."
+      ],
+      "runner": {
+        "path": "engine/native/desktop/updates/transfer_tests.rs",
+        "instructions": "Run cargo test --locked --bin apparent capture::desktop::linux::updates::tests."
+      },
+      "expectedEvidence": [
+        "A release-list 504 without a server-requested delay retries the same page once. A successful response contains only the retry body.",
+        "An exhausted release quota defers requests in the current process until the provider's reset and retry delays have passed.",
+        "Checksum connection failures before and after an HTTP redirect serialize only the redirect count, without the request URL or response body."
+      ],
+      "limits": [
+        "Loopback tests use real curl with synthetic responses and a controlled clock. They send no event to PostHog and do not verify a published AppImage."
+      ]
+    },
+    {
       "id": "linux-recorder-exit-evidence",
       "description": "Check the Linux supervisor's cancellation checkpoints and interrupted-supervision boot comparison.",
       "platforms": ["linux"],

@@ -8,7 +8,7 @@ use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Mutex, TryLockError};
-use super::{PublicReleaseLimit, get};
+use super::{PublicReleaseLimit, get, get_release_page, with_release_quota};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
@@ -388,13 +388,14 @@ fn candidate_from_selection(
     Ok(Candidate { id: id.to_owned(), channel, url: image.browser_download_url.clone(), sha256: hash.to_owned(), size: image.size })
 }
 
-fn latest_candidate_with(
+fn latest_candidate_from(
     channel: &'static str,
     arch: &str,
-    fetch: &impl Fn(&str) -> Result<Vec<u8>>,
+    discover: impl FnOnce() -> Result<(Vec<Release>, Option<anyhow::Error>)>,
+    fetch_checksum: &impl Fn(&str) -> Result<Vec<u8>>,
 ) -> Result<Option<Candidate>> {
-    let (releases, cap) = release_history(fetch)?;
-    let candidate = candidate_from_history(&releases, channel, arch, fetch)?;
+    let (releases, cap) = discover()?;
+    let candidate = candidate_from_history(&releases, channel, arch, fetch_checksum)?;
     if candidate.is_none() && let Some(error) = cap {
         return Err(error);
     }
@@ -403,7 +404,6 @@ fn latest_candidate_with(
     }
     Ok(candidate)
 }
-
 fn release_history(fetch: &impl Fn(&str) -> Result<Vec<u8>>) -> Result<(Vec<Release>, Option<anyhow::Error>)> {
     use std::sync::{OnceLock, atomic::{AtomicU32, Ordering}};
     static REQUESTS: AtomicU32 = AtomicU32::new(0);
@@ -692,7 +692,8 @@ fn check_attempt(attempt: &mut updates::Attempt, progress: &dyn Fn(UpdateProgres
     } else {
         ("stable", Stage::StableRelease)
     };
-    let Some(candidate) = latest_candidate_with(channel, std::env::consts::ARCH, &|url| get(url, None)).stage(stage)?
+    let discover = || with_release_quota(|| release_history(&get_release_page));
+    let Some(candidate) = latest_candidate_from(channel, std::env::consts::ARCH, discover, &|url| get(url, None)).stage(stage)?
         else { return Ok(false); };
     attempt.candidate(candidate.channel, &candidate.id, installed.as_ref(), env!("APPARENT_COMMIT_SHA"));
     let name = image.file_name().context("AppImage has no name")?.to_string_lossy();
@@ -729,6 +730,7 @@ mod discovery_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::discovery_tests::{latest_candidate_with, stable_release_fixture};
     use super::super::{CURL_HTTP_STATUS, download_output, reset_after_seconds};
 
     #[test]
@@ -1037,15 +1039,6 @@ mod tests {
         assert!(candidate_from_history(&[draft, unpublished], "main", "aarch64", &|_| panic!("private releases must not fetch")).unwrap().is_none());
         let candidate = candidate_from_history(&[release()], "main", "aarch64", &|_| Ok(format!("{}  {image}", "c".repeat(64)).into_bytes())).unwrap().unwrap();
         assert!(candidate.url.ends_with("-linux-aarch64.AppImage"));
-    }
-
-    pub(super) fn stable_release_fixture(tag: &str, arch: &str) -> serde_json::Value {
-        let name = format!("Apparent-{}-linux-{arch}.AppImage", tag.strip_prefix('v').unwrap_or(tag));
-        let prefix = format!("https://github.com/{REPO}/releases/download/{tag}/");
-        serde_json::json!({"tag_name": tag, "draft": false, "prerelease": false,
-            "published_at": "2026-11-01T00:00:00Z", "assets": [
-                {"name": name, "browser_download_url": format!("{prefix}{name}")},
-                {"name": format!("{name}.sha256"), "browser_download_url": format!("{prefix}{name}.sha256")}]})
     }
 
     #[test]

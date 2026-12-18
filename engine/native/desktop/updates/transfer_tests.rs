@@ -1,5 +1,125 @@
 use super::*;
-use std::io::{Read, Write};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
+
+fn serve_metadata(
+    responses: Vec<String>,
+) -> (String, std::thread::JoinHandle<Vec<String>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let url = format!("http://{}/releases?page=2", listener.local_addr().unwrap());
+    let server = std::thread::spawn(move || {
+        let mut requests = Vec::new();
+        for response in responses {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(Instant::now() < deadline, "curl did not reach the metadata fixture");
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(error) => panic!("fixture accept failed: {error}"),
+                }
+            };
+            stream.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+            let mut reader = BufReader::new(&stream);
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            requests.push(std::mem::take(&mut line));
+            loop {
+                if reader.read_line(&mut line).unwrap() == 0 || line == "\r\n" {
+                    break;
+                }
+                line.clear();
+            }
+            stream.write_all(response.as_bytes()).unwrap();
+        }
+        requests
+    });
+    (url, server)
+}
+
+fn fixture_curl(url: &str) -> Command {
+    let mut command = Command::new("curl");
+    command.args(["--disable", "--silent", "--show-error", "--noproxy", "*",
+        "--location", "--connect-timeout", "2", "--write-out", CURL_HTTP_STATUS, "--url", url]);
+    command
+}
+
+#[test]
+fn release_metadata_retries_only_an_unqualified_gateway_timeout() {
+    let gateway = "HTTP/1.1 504 Gateway Timeout\r\nContent-Length: 20\r\nConnection: close\r\n\r\nprivate-gateway-body";
+    let okay = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]";
+    let deferred = gateway.replace("Content-Length", "Retry-After: Fri, 18 Dec 2026 21:00:00 GMT\r\nContent-Length");
+    let no_quota = gateway.replace("Content-Length", "X-RateLimit-Remaining: 0\r\nContent-Length");
+    for (responses, retry, expected) in [
+        (vec![gateway], false, false),
+        (vec![gateway, okay], true, true),
+        (vec![gateway, gateway], true, false),
+        (vec![deferred.as_str()], true, false),
+        (vec![no_quota.as_str()], true, false),
+    ] {
+        let count = responses.len();
+        let (url, server) = serve_metadata(responses.into_iter().map(str::to_owned).collect());
+        let result = get_metadata(fixture_curl(&url), retry);
+        if expected {
+            assert_eq!(result.unwrap(), b"[]");
+        } else {
+            let error = updates::failure(Stage::ReleaseListFetch, result.unwrap_err());
+            let payload = crate::capture::desktop::workflow::error_reporting::update_payload_for_test(&error, updates::Trigger::Automatic);
+            assert_eq!(payload["properties"]["updater"]["http_status"], 504);
+            assert!(!payload.to_string().contains("private-gateway-body"));
+        }
+        assert_eq!(server.join().unwrap(), vec!["GET /releases?page=2 HTTP/1.1\r\n"; count]);
+    }
+}
+
+#[test]
+fn exhausted_release_quota_defers_checks_until_the_reset() {
+    let reset = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() + 120;
+    let (url, server) = serve_metadata(vec![
+        format!("HTTP/1.1 403 Forbidden\r\nX-RateLimit-Remaining: 0\r\nX-RateLimit-Reset: {reset}\r\nRetry-After: 130\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"),
+        "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n[]".into(),
+    ]);
+    let start = Instant::now();
+    let mut retry_at = None;
+    let fetch = || get_metadata(fixture_curl(&url), true);
+    let initial = check_release_quota(&mut retry_at, || start, fetch).unwrap_err();
+    assert!(updates::is_rate_limited(&initial));
+    assert!(!updates::is_expected_rejection(&initial));
+    let deferred = check_release_quota(&mut retry_at, || start + Duration::from_secs(129), || -> Result<Vec<u8>> {
+        panic!("no request may be sent before both rate-limit deadlines")
+    }).unwrap_err();
+    assert!(updates::is_expected_rejection(&deferred));
+    assert!(updates::is_rate_limited(&deferred));
+    let resumed = check_release_quota(&mut retry_at, || start + Duration::from_secs(130), fetch).unwrap();
+    assert_eq!(resumed, b"[]");
+    assert!(retry_at.is_none());
+    assert_eq!(server.join().unwrap().len(), 2);
+}
+
+#[test]
+fn checksum_connect_failure_distinguishes_initial_and_redirected_requests() {
+    let unavailable = TcpListener::bind("127.0.0.1:0").unwrap();
+    let target = format!("http://{}/private-checksum-canary", unavailable.local_addr().unwrap());
+    drop(unavailable);
+    let (redirect, server) = serve_metadata(vec![format!(
+        "HTTP/1.1 302 Found\r\nLocation: {target}\r\nContent-Length: 21\r\nConnection: close\r\n\r\nprivate-redirect-body"
+    )]);
+    for (url, redirects) in [(&target, 0), (&redirect, 1)] {
+        let cause = get_metadata(fixture_curl(url), false).unwrap_err();
+        let error = updates::failure(Stage::ChecksumFetch, cause);
+        let payload = crate::capture::desktop::workflow::error_reporting::update_payload_for_test(&error, updates::Trigger::Automatic);
+        let diagnostics = &payload["properties"]["updater"];
+        assert_eq!(diagnostics["exit_code"], 7);
+        assert_eq!(diagnostics["redirect_count"], redirects);
+        assert!(!payload.to_string().contains("127.0.0.1"));
+        assert!(!payload.to_string().contains("private-checksum-canary"));
+        assert!(!payload.to_string().contains("private-redirect-body"));
+    }
+    assert_eq!(server.join().unwrap().len(), 1);
+}
 
 #[test]
 fn release_request_timeout_before_http_preserves_only_completed_connection_timings() {

@@ -20,12 +20,8 @@ pub(crate) fn is_lock_contention(error: &anyhow::Error) -> bool {
     error.chain().any(|cause| cause.is::<LockContention>())
 }
 
-pub(crate) fn is_rate_limited(error: &anyhow::Error) -> bool {
-    error.chain().filter_map(|cause| cause.downcast_ref::<CommandFailure>()).any(|failure| {
-        failure.http.status == Some(429)
-            || failure.http.status == Some(403)
-                && (failure.http.rate_limit_remaining == Some(0) || failure.http.retry_after_seconds.is_some())
-    })
+pub(crate) fn is_expected_rejection(error: &anyhow::Error) -> bool {
+    is_lock_contention(error) || is_release_quota_cooldown(error)
 }
 
 #[cfg(test)]
