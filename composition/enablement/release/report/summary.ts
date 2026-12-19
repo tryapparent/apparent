@@ -120,14 +120,19 @@ export async function releaseSummary(
       if (publish.outputs.sha !== source || !source || !validTag)
         throw Error("Missing verified publication identity");
       const links = await verifyLinks(tag, JSON.parse(downloads), request);
-      const distribution =
-        (channel === "main" || channel === "mac-nightly") &&
-        feed.result !== "success"
-          ? `\n\nMac Nightly update discovery needs attention (feed: ${feed.result}). Retry the feed for the exact producer attempt.`
-          : channel === "stable" &&
-              (feed.result !== "success" || cask.result !== "success")
-            ? `\n\nStable distribution needs attention (feed: ${feed.result}, cask: ${cask.result}). Inspect those jobs and retry distribution for the exact producer attempt.`
-            : "";
+      const nightly = channel === "main" || channel === "mac-nightly";
+      let distribution = "";
+      if (nightly && feed.result !== "success") {
+        distribution = `\n\nMac Nightly update discovery needs attention (feed: ${feed.result}). Retry the feed for the exact producer attempt.`;
+      } else if (nightly && feed.outputs.outcome === "superseded") {
+        distribution =
+          "\n\nA newer build is already in the Mac Nightly update feed. This installer remains downloadable from this release.";
+      } else if (
+        channel === "stable" &&
+        (feed.result !== "success" || cask.result !== "success")
+      ) {
+        distribution = `\n\nStable distribution needs attention (feed: ${feed.result}, cask: ${cask.result}). Inspect those jobs and retry distribution for the exact producer attempt.`;
+      }
       return report("Published", links.join("\n") + distribution);
     } catch (error) {
       console.warn("Public installer link check failed:", error);

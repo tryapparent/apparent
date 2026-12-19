@@ -22,17 +22,34 @@ test("Nightly feed updates between commits with the same application version", a
     );
   const first = payload("a".repeat(40), "1000.1", true);
   const second = payload("c".repeat(40), "1001.1");
-  const feed = updateFeed(updateFeed("", first.metadata), second.metadata);
+  const firstFeed = updateFeed("", first.metadata);
+  const next = updateFeed(firstFeed.content, second.metadata);
+  const feed = next.content;
+  assert.equal(firstFeed.outcome, "advanced");
+  assert.equal(next.outcome, "advanced");
   assert.equal(
-    await nightlyDownload(
-      async () => new Response(updateFeed("", first.metadata)),
-    ),
+    await nightlyDownload(async () => new Response(firstFeed.content)),
     first.metadata.dmgUrl,
   );
   assert.equal(first.cask, "");
-  assert.equal(updateFeed(feed, second.metadata), feed);
+  assert.deepEqual(updateFeed(feed, second.metadata), {
+    content: feed,
+    outcome: "current",
+  });
+  assert.deepEqual(updateFeed(feed, first.metadata), {
+    content: feed,
+    outcome: "superseded",
+  });
   assert.throws(
-    () => updateFeed(feed, first.metadata),
+    () =>
+      updateFeed(feed, {
+        ...first.metadata,
+        buildNumber: second.metadata.buildNumber,
+      }),
+    /Existing feed version\/build refers to different bytes/,
+  );
+  assert.throws(
+    () => updateFeed(feed, { ...second.metadata, version: "1.2.4" }),
     /Candidate build must exceed/,
   );
   assert.equal(

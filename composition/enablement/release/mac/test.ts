@@ -364,9 +364,16 @@ test("stable feed refuses downgrade early and supports identical publication ret
     attrs,
     123,
   );
-  const next = updateFeed(feed, metadata, new Date("2026-11-17T00:00:00Z"));
+  const { content: next } = updateFeed(
+    feed,
+    metadata,
+    new Date("2026-11-17T00:00:00Z"),
+  );
   assert(next.includes(metadata.zipUrl));
-  assert.equal(updateFeed(next, metadata), next);
+  assert.deepEqual(updateFeed(next, metadata), {
+    content: next,
+    outcome: "current",
+  });
   assert.throws(() =>
     updateFeed(next, {
       ...metadata,

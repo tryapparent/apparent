@@ -226,6 +226,8 @@ jobs:
     permissions:
       contents: write
       actions: read
+    outputs:
+      outcome: ${{ steps.advance.outputs.outcome }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -235,6 +237,7 @@ jobs:
         with:
           node-version: '22.23.0'
       - name: Advance signed fork feed from verified public bytes
+        id: advance
         env:
           GH_TOKEN: ${{ github.token }}
           PRODUCER_RUN: ${{ inputs.candidate_run_id || github.run_id }}
